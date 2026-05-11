@@ -1,0 +1,1600 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>LearnQuest - 2D Action Quiz</title>
+    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-firestore.js"></script>
+    <audio id="bg-music" loop>
+      <source src="nhacchill.mp3" type="audio/mpeg" />
+    </audio>
+    <style>
+      * {
+        margin: 0;
+        padding: 0;
+        box-sizing: border-box;
+        font-family: "Segoe UI", sans-serif;
+      }
+      body {
+        height: 100vh;
+        display: flex;
+        flex-direction: column;
+        background-color: #f4f6f8;
+        overflow: hidden;
+      }
+
+      /* NAVBAR */
+      .navbar {
+        background-color: #1e3a5f;
+        color: white;
+        height: 60px;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        padding: 0 30px;
+        z-index: 100;
+      }
+      .nav-left,
+      .nav-right {
+        display: flex;
+        align-items: center;
+        gap: 20px;
+      }
+      .nav-left .logo {
+        font-weight: bold;
+        font-size: 1.2rem;
+        margin-right: 20px;
+        color: #eab308;
+      }
+      .nav-left a {
+        color: #a0b0c0;
+        text-decoration: none;
+        font-weight: 600;
+        padding: 5px 0;
+        transition: 0.2s;
+      }
+      .nav-left a:hover {
+        color: white;
+      }
+      .nav-left a.active {
+        color: white;
+        border-bottom: 2px solid #3b82f6;
+      }
+      .nav-right .stat {
+        background-color: #122845;
+        padding: 5px 15px;
+        border-radius: 20px;
+        font-size: 0.9rem;
+        transition: all 0.3s;
+      }
+      #nav-logout {
+        color: #ff8787;
+        font-weight: bold;
+        text-decoration: none;
+        display: flex;
+        align-items: center;
+        padding: 5px 10px;
+        border-radius: 8px;
+        transition: 0.3s;
+        margin-left: 10px;
+      }
+      #nav-logout:hover {
+        background-color: rgba(255, 0, 0, 0.2);
+        color: #ff4d4d;
+      }
+
+      .view-container {
+        display: none;
+        flex: 1;
+        width: 100%;
+        height: calc(100vh - 60px);
+      }
+      .view-container.active {
+        display: flex;
+      }
+
+      /* GIAO DIỆN GAME CHÍNH */
+      .main-container {
+        flex: 1;
+        overflow: hidden;
+      }
+      .quiz-section {
+        flex: 4;
+        padding: 40px;
+        display: flex;
+        flex-direction: column;
+      }
+      .quiz-box {
+        background: white;
+        padding: 30px;
+        border-radius: 12px;
+        box-shadow: 0 4px 10px rgba(0, 0, 0, 0.05);
+        flex: 1;
+        display: flex;
+        flex-direction: column;
+      }
+      .quiz-title {
+        color: #333;
+        font-size: 1.5rem;
+        margin-bottom: 20px;
+        text-transform: uppercase;
+      }
+      .question-text {
+        font-size: 1.2rem;
+        color: #222;
+        margin-bottom: 30px;
+        min-height: 50px;
+      }
+      .options-grid {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 15px;
+        margin-bottom: auto;
+      }
+      .option-btn {
+        background: linear-gradient(135deg, #3b82f6 0%, #2563eb 100%);
+        color: white;
+        border: 2px solid transparent;
+        padding: 18px 25px;
+        border-radius: 15px;
+        font-size: 1.1rem;
+        cursor: pointer;
+        text-align: left;
+        transition: all 0.2s ease;
+        box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+        width: 100%;
+      }
+      .option-btn:hover {
+        transform: translateY(-3px);
+        box-shadow: 0 6px 12px rgba(59, 130, 246, 0.3);
+        filter: brightness(1.1);
+      }
+      .option-btn.selected {
+        background: #1e3a5f !important;
+        border: 2px solid #ffffff;
+        box-shadow: 0 0 15px rgba(59, 130, 246, 0.5);
+        transform: scale(1.02);
+      }
+      .bottom-actions {
+        margin-top: 30px;
+        border-top: 1px solid #eee;
+        padding-top: 20px;
+      }
+      .progress-container {
+        display: flex;
+        align-items: center;
+        gap: 15px;
+        margin-bottom: 20px;
+      }
+      .progress-bar {
+        flex: 1;
+        height: 10px;
+        background-color: #e2e8f0;
+        border-radius: 5px;
+        overflow: hidden;
+      }
+      .progress-fill {
+        width: 0%;
+        height: 100%;
+        background-color: #3b82f6;
+        transition: all 0.5s;
+      }
+      .submit-row {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+      }
+      .submit-btn {
+        background-color: #3b82f6;
+        color: white;
+        border: none;
+        padding: 12px 30px;
+        border-radius: 25px;
+        font-size: 1rem;
+        font-weight: bold;
+        cursor: pointer;
+        transition: 0.2s;
+      }
+
+      .game-section {
+        flex: 6;
+        position: relative;
+        padding: 20px;
+        display: flex;
+        flex-direction: column;
+        justify-content: flex-end;
+        overflow: hidden;
+      }
+      .bg-video {
+        position: absolute;
+        top: 0;
+        left: 0;
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+        z-index: 0;
+      }
+      .battle-arena {
+        position: absolute;
+        bottom: 150px;
+        left: 10%;
+        right: 10%;
+        display: flex;
+        justify-content: space-between;
+        align-items: flex-end;
+        z-index: 10;
+      }
+      .character-image {
+        width: 250px;
+        height: auto;
+        object-fit: contain;
+        transition: transform 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+      }
+      .character-slot {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 15px;
+        justify-content: flex-end;
+      }
+      .hp-bar-container {
+        width: 150px;
+        background: rgba(0, 0, 0, 0.7);
+        padding: 5px;
+        border-radius: 5px;
+        color: white;
+        font-size: 0.8rem;
+        text-align: center;
+      }
+      .hp-bar {
+        height: 8px;
+        background-color: #333;
+        border-radius: 4px;
+        margin-top: 3px;
+        overflow: hidden;
+      }
+      .hp-fill {
+        height: 100%;
+        background-color: #ef4444;
+        width: 100%;
+        transition: width 0.3s;
+      }
+      .battle-log {
+        background-color: #1e293b;
+        color: #cbd5e1;
+        padding: 20px;
+        border-radius: 12px;
+        height: 120px;
+        font-size: 1.1rem;
+        z-index: 10;
+      }
+      .battle-log-title {
+        background-color: #0f172a;
+        display: inline-block;
+        padding: 5px 15px;
+        border-radius: 5px;
+        margin-top: -35px;
+        margin-bottom: 10px;
+        font-size: 0.9rem;
+        color: white;
+      }
+
+      #speedrun-timer {
+        position: absolute;
+        top: 30px;
+        right: 30px;
+        background: rgba(255, 255, 255, 0.9);
+        padding: 10px 25px;
+        border-radius: 30px;
+        border: 3px solid #ef4444;
+        color: #ef4444;
+        font-size: 1.8rem;
+        font-weight: bold;
+        box-shadow: 0 0 15px rgba(239, 68, 68, 0.5);
+        z-index: 100;
+        display: none;
+      }
+
+      /* ================= HIỆU ỨNG CHIẾN ĐẤU ================= */
+      @keyframes shake {
+        0% {
+          transform: translateX(0);
+        }
+        25% {
+          transform: translateX(10px);
+        }
+        50% {
+          transform: translateX(-10px);
+        }
+        75% {
+          transform: translateX(10px);
+        }
+        100% {
+          transform: translateX(0);
+        }
+      }
+      .shake {
+        animation: shake 0.3s ease-in-out;
+      }
+      @keyframes idleBreathe {
+        0%,
+        100% {
+          transform: scaleY(1);
+        }
+        50% {
+          transform: scaleY(0.95) translateY(2%);
+        }
+      }
+      .player-idle {
+        transform-origin: bottom center;
+        animation: idleBreathe 2s ease-in-out infinite;
+      }
+      @keyframes idleFloat {
+        0%,
+        100% {
+          transform: translateY(0);
+        }
+        50% {
+          transform: translateY(-15px);
+        }
+      }
+      .boss-idle {
+        animation: idleFloat 3s ease-in-out infinite;
+      }
+      @keyframes flashRed {
+        0%,
+        100% {
+          filter: none;
+        }
+        50% {
+          filter: brightness(0.5) sepia(1) hue-rotate(-50deg) saturate(5)
+            drop-shadow(0 0 15px red);
+        }
+      }
+      .take-damage {
+        animation: flashRed 0.4s ease;
+      }
+      @keyframes playerAttackAnim {
+        0% {
+          transform: translateX(0);
+        }
+        50% {
+          transform: translateX(60px) scale(1.1);
+        }
+        100% {
+          transform: translateX(0);
+        }
+      }
+      .player-attack {
+        animation: playerAttackAnim 0.4s ease;
+      }
+      @keyframes bossAttackAnim {
+        0% {
+          transform: translateX(0);
+        }
+        50% {
+          transform: translateX(-60px) scale(1.1);
+        }
+        100% {
+          transform: translateX(0);
+        }
+      }
+      .boss-attack {
+        animation: bossAttackAnim 0.4s ease;
+      }
+      @keyframes floatUp {
+        0% {
+          opacity: 0;
+          transform: translateY(20px);
+        }
+        20% {
+          opacity: 1;
+        }
+        80% {
+          opacity: 1;
+        }
+        100% {
+          opacity: 0;
+          transform: translateY(-20px);
+        }
+      }
+      .show-xp {
+        animation: floatUp 1.5s ease-out forwards;
+      }
+
+      /* GIAO DIỆN FILE ĐÁP ÁN & BẢNG XẾP HẠNG & REVIEW */
+      #view-file {
+        background-color: #e2e8f0;
+        flex-direction: column;
+        align-items: center;
+        padding: 30px 20px;
+        overflow-y: auto;
+      }
+      .file-header {
+        text-align: center;
+        margin-bottom: 30px;
+        color: #1e3a5f;
+        width: 100%;
+        max-width: 800px;
+      }
+      .search-container {
+        display: flex;
+        gap: 10px;
+        margin-top: 15px;
+        justify-content: center;
+        width: 100%;
+      }
+      #search-input {
+        flex: 1;
+        padding: 12px 20px;
+        border: 2px solid #cbd5e1;
+        border-radius: 25px;
+        font-size: 1rem;
+        outline: none;
+        transition: border-color 0.3s;
+      }
+      #btn-search {
+        padding: 12px 25px;
+        background-color: #3b82f6;
+        color: white;
+        border: none;
+        border-radius: 25px;
+        font-size: 1rem;
+        font-weight: bold;
+        cursor: pointer;
+      }
+      .file-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(350px, 1fr));
+        gap: 20px;
+        width: 100%;
+        max-width: 1200px;
+      }
+      .qa-card {
+        background: white;
+        border-radius: 12px;
+        padding: 20px;
+        box-shadow: 0 4px 10px rgba(0, 0, 0, 0.05);
+        border-left: 5px solid #3b82f6;
+        transition: 0.3s;
+      }
+      .qa-question {
+        font-weight: bold;
+        font-size: 1.1rem;
+        color: #333;
+        margin-bottom: 15px;
+        border-bottom: 1px solid #eee;
+        padding-bottom: 10px;
+      }
+      .qa-option {
+        padding: 8px 12px;
+        margin-bottom: 8px;
+        border-radius: 8px;
+        background-color: #f8fafc;
+        font-size: 0.95rem;
+        color: #555;
+      }
+      .qa-option.correct {
+        background-color: #dcfce7;
+        color: #166534;
+        font-weight: bold;
+        border: 1px solid #bbf7d0;
+      }
+
+      #view-leaderboard {
+        background-color: #f1f5f9;
+        flex-direction: column;
+        align-items: center;
+        padding: 30px 20px;
+        overflow-y: auto;
+      }
+      .lb-container {
+        display: flex;
+        gap: 30px;
+        width: 100%;
+        max-width: 1000px;
+        flex-wrap: wrap;
+        justify-content: center;
+      }
+      .lb-box {
+        flex: 1;
+        min-width: 300px;
+        background: white;
+        padding: 25px;
+        border-radius: 15px;
+        box-shadow: 0 5px 15px rgba(0, 0, 0, 0.08);
+      }
+      .lb-title {
+        text-align: center;
+        margin-bottom: 20px;
+        font-size: 1.4rem;
+      }
+      .leaderboard-table {
+        width: 100%;
+        border-collapse: collapse;
+      }
+      .leaderboard-table th {
+        background-color: #e2e8f0;
+        padding: 12px;
+        font-weight: bold;
+        text-align: center;
+        color: #334155;
+      }
+      .leaderboard-table td {
+        padding: 12px;
+        border-bottom: 1px solid #e2e8f0;
+        text-align: center;
+        color: #1e293b;
+        font-weight: 500;
+      }
+      .leaderboard-table tr:hover {
+        background-color: #f8fafc;
+      }
+
+      #view-review {
+        background: radial-gradient(circle at center, #1e3a5f 0%, #0f172a 100%);
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        padding: 20px;
+      }
+      .review-header {
+        text-align: center;
+        color: white;
+        margin-bottom: 30px;
+      }
+      .review-card {
+        background: white;
+        width: 100%;
+        max-width: 600px;
+        border-radius: 15px;
+        padding: 30px;
+        box-shadow: 0 10px 30px rgba(0, 0, 0, 0.3);
+        text-align: center;
+      }
+      .review-q-text {
+        font-size: 1.3rem;
+        color: #1e293b;
+        font-weight: bold;
+        margin-bottom: 25px;
+        line-height: 1.4;
+      }
+      .review-answers {
+        display: flex;
+        flex-direction: column;
+        gap: 15px;
+        margin-bottom: 30px;
+      }
+      .review-box {
+        padding: 15px;
+        border-radius: 10px;
+        text-align: left;
+        font-size: 1.1rem;
+      }
+      .review-wrong {
+        background-color: #fee2e2;
+        border-left: 5px solid #ef4444;
+        color: #991b1b;
+      }
+      .review-correct {
+        background-color: #dcfce7;
+        border-left: 5px solid #22c55e;
+        color: #166534;
+      }
+      .btn-play-again {
+        width: 100%;
+        max-width: 600px;
+        margin-top: 20px;
+        padding: 15px;
+        background: linear-gradient(135deg, #3b82f6 0%, #2563eb 100%);
+        color: white;
+        border: none;
+        border-radius: 10px;
+        font-size: 1.2rem;
+        font-weight: bold;
+        cursor: pointer;
+      }
+
+      /* MODAL & START SCREEN */
+      .custom-modal-overlay {
+        position: fixed;
+        top: 0;
+        left: 0;
+        width: 100%;
+        height: 100%;
+        background: rgba(0, 0, 0, 0.7);
+        display: none;
+        justify-content: center;
+        align-items: center;
+        z-index: 9999;
+      }
+      .custom-modal {
+        background: white;
+        padding: 40px;
+        border-radius: 15px;
+        text-align: center;
+        max-width: 450px;
+        box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
+      }
+      .custom-modal button {
+        background-color: #3b82f6;
+        color: white;
+        border: none;
+        padding: 12px 30px;
+        border-radius: 25px;
+        font-size: 1.1rem;
+        font-weight: bold;
+        cursor: pointer;
+        transition: 0.2s;
+      }
+
+      .start-screen-overlay {
+        position: fixed;
+        top: 0;
+        left: 0;
+        width: 100%;
+        height: 100%;
+        background: radial-gradient(circle at center, #1e3a5f 0%, #0f172a 100%);
+        display: flex;
+        justify-content: center;
+        align-items: center;
+        z-index: 10000;
+        transition:
+          opacity 0.6s ease-out,
+          visibility 0.6s ease-out;
+      }
+      .start-content {
+        text-align: center;
+      }
+      .start-title {
+        font-size: 5rem;
+        color: #ffffff;
+        text-transform: uppercase;
+        letter-spacing: 5px;
+        margin-bottom: 15px;
+        text-shadow: 0 0 20px #3b82f6;
+      }
+
+      .login-container {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 15px;
+        margin-bottom: 30px;
+      }
+      #player-name-input {
+        padding: 15px 20px;
+        width: 300px;
+        border-radius: 30px;
+        border: none;
+        font-size: 1.2rem;
+        text-align: center;
+        outline: none;
+        box-shadow: 0 0 15px rgba(59, 130, 246, 0.5);
+      }
+      #btn-confirm-name {
+        padding: 12px 40px;
+        background: #3b82f6;
+        color: white;
+        border: none;
+        border-radius: 30px;
+        font-size: 1.2rem;
+        font-weight: bold;
+        cursor: pointer;
+      }
+
+      .device-selection {
+        display: none;
+        gap: 20px;
+        justify-content: center;
+        flex-wrap: wrap;
+      }
+      .play-game-btn {
+        padding: 15px 40px;
+        font-size: 1.5rem;
+        font-weight: bold;
+        color: white;
+        border: none;
+        border-radius: 50px;
+        cursor: pointer;
+        transition: all 0.3s ease;
+        text-transform: uppercase;
+      }
+      .pc-btn {
+        background: linear-gradient(135deg, #f59e0b 0%, #ea580c 100%);
+      }
+      .mobile-btn {
+        background: linear-gradient(135deg, #10b981 0%, #059669 100%);
+      }
+
+      body.mobile-mode #view-game {
+        flex-direction: column-reverse;
+      }
+      body.mobile-mode .game-section {
+        flex: unset;
+        height: 45vh;
+        padding: 10px;
+      }
+      body.mobile-mode .quiz-section {
+        flex: unset;
+        height: 55vh;
+        padding: 10px;
+      }
+      body.mobile-mode .battle-arena {
+        bottom: 20px;
+      }
+      body.mobile-mode .character-image {
+        width: 130px;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="start-screen-overlay" id="start-screen">
+      <div class="start-content">
+        <h1 class="start-title">LearnQuest</h1>
+        <p style="color: #94a3b8; font-size: 1.5rem; margin-bottom: 30px">
+          Action Quiz Game
+        </p>
+
+        <div class="login-container" id="login-section">
+          <input
+            type="text"
+            id="player-name-input"
+            placeholder="Nhập tên của bạn..."
+          />
+          <button id="btn-confirm-name">Xác Nhận Tên</button>
+        </div>
+
+        <div class="device-selection" id="device-selection">
+          <button class="play-game-btn pc-btn" id="btn-play-pc">
+            💻 Chơi trên PC
+          </button>
+          <button class="play-game-btn mobile-btn" id="btn-play-mobile">
+            📱 Chơi trên Mobile
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <div class="custom-modal-overlay" id="game-modal">
+      <div class="custom-modal">
+        <h2 id="modal-title">Tiêu đề</h2>
+        <p id="modal-desc">Nội dung</p>
+        <button onclick="closeModal()">Đồng ý</button>
+      </div>
+    </div>
+
+    <div class="custom-modal-overlay" id="confirm-speedrun-modal">
+      <div class="custom-modal" style="max-width: 500px">
+        <h2 style="color: #f59e0b; margin-bottom: 15px; font-size: 2rem">
+          📜 LUẬT ĐUA TOP 📜
+        </h2>
+        <div
+          style="
+            text-align: left;
+            font-size: 1.1rem;
+            color: #334155;
+            line-height: 1.6;
+            margin-bottom: 25px;
+            background: #f8fafc;
+            padding: 15px;
+            border-radius: 10px;
+          "
+        >
+          <p><b>1.</b> Vượt qua toàn bộ kho câu hỏi càng nhanh càng tốt.</p>
+          <p>
+            <b>2.</b> Nút <b>File Đáp Án</b> và <b>Chơi Game</b> sẽ bị khóa
+            trong quá trình đua.
+          </p>
+          <p>
+            <b>3.</b> Bất kỳ lúc nào bị Quái hạ gục (Hết máu), trò chơi sẽ
+            <b>lập tức kết thúc</b> và ghi nhận số Boss bạn đã hạ được.
+          </p>
+          <p
+            style="
+              text-align: center;
+              color: #ef4444;
+              font-weight: bold;
+              margin-top: 15px;
+              font-size: 1.2rem;
+            "
+          >
+            Bạn đã sẵn sàng bước vào thử thách?
+          </p>
+        </div>
+        <div style="display: flex; gap: 15px; justify-content: center">
+          <button
+            id="btn-confirm-yes"
+            style="background-color: #10b981; flex: 1"
+          >
+            🚀 Chiến luôn
+          </button>
+          <button
+            id="btn-confirm-no"
+            style="background-color: #ef4444; flex: 1"
+          >
+            ❌ Hủy bỏ
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <div class="navbar">
+      <div class="nav-left">
+        <div class="logo">LearnQuest</div>
+        <a href="#" id="nav-file" class="active">📁 File Đáp Án</a>
+        <a href="#" id="nav-play">🎮 Chơi Game</a>
+        <a href="#" id="nav-speedrun">🏆 Đua Top</a>
+        <a href="#" id="nav-leaderboard">📊 Bảng Xếp Hạng</a>
+      </div>
+      <div class="nav-right">
+        <div class="stat" id="level-display">Level 1</div>
+        <div class="stat" id="xp-display">0 XP</div>
+        <a href="#" id="nav-logout">🚪 Đăng Xuất</a>
+      </div>
+    </div>
+
+    <div class="view-container active" id="view-file">
+      <div class="file-header">
+        <h1>📚 TÀI LIỆU ÔN TẬP</h1>
+        <div class="search-container">
+          <input
+            type="text"
+            id="search-input"
+            placeholder="Nhập từ khóa câu hỏi, đáp án..."
+          />
+          <button id="btn-search">🔍 Tìm kiếm</button>
+        </div>
+      </div>
+      <div class="file-grid" id="file-content">
+        <div
+          style="
+            text-align: center;
+            grid-column: 1/-1;
+            color: #64748b;
+            font-size: 1.2rem;
+            margin-top: 50px;
+          "
+        >
+          ⏳ Đang tải dữ liệu từ Database...
+        </div>
+      </div>
+    </div>
+
+    <div class="view-container" id="view-leaderboard">
+      <h1 style="color: #1e3a5f; margin-bottom: 30px; font-size: 2rem">
+        🏆 BẢNG XẾP HẠNG TỔNG 🏆
+      </h1>
+      <div class="lb-container">
+        <div class="lb-box">
+          <h2 class="lb-title" style="color: #3b82f6">
+            ⚡ Hoàn Thành Nhanh Nhất
+          </h2>
+          <table class="leaderboard-table">
+            <thead>
+              <tr>
+                <th>Top</th>
+                <th>Người Chơi</th>
+                <th>Thời Gian</th>
+              </tr>
+            </thead>
+            <tbody id="lb-speed-body">
+              <tr>
+                <td colspan="3">Đang tải...</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="lb-box">
+          <h2 class="lb-title" style="color: #ef4444">🐉 Sát Thủ Diệt Boss</h2>
+          <table class="leaderboard-table">
+            <thead>
+              <tr>
+                <th>Top</th>
+                <th>Người Chơi</th>
+                <th>Số Boss</th>
+              </tr>
+            </thead>
+            <tbody id="lb-boss-body">
+              <tr>
+                <td colspan="3">Đang tải...</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <div class="view-container main-container" id="view-game">
+      <div class="quiz-section">
+        <div class="quiz-box">
+          <h2 class="quiz-title">Challenge</h2>
+          <p class="question-text">
+            <span id="boss-badge" style="color: #ef4444; display: none"
+              ><b>[Boss] </b></span
+            >
+            <span id="question-label">Đang tải dữ liệu từ máy chủ...</span>
+          </p>
+          <div class="options-grid" id="options-container"></div>
+          <div class="bottom-actions">
+            <div class="progress-container">
+              <div class="progress-bar">
+                <div class="progress-fill" id="progress-bar-fill"></div>
+              </div>
+              <span id="progress-text" style="font-weight: bold; color: #555"
+                >0/10</span
+              >
+            </div>
+            <div class="submit-row">
+              <div
+                id="xp-popup"
+                style="
+                  font-weight: bold;
+                  font-size: 1.2rem;
+                  opacity: 0;
+                  position: absolute;
+                  margin-top: -40px;
+                "
+              ></div>
+              <button class="submit-btn" id="btn-submit" disabled>
+                Xác Nhận & Tấn Công
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="game-section">
+        <div id="speedrun-timer">⏱ 00:00</div>
+        <video autoplay loop muted class="bg-video">
+          <source src="nen.mp4" type="video/mp4" />
+        </video>
+        <div class="battle-log">
+          <div class="battle-log-title">Lịch sử trận đấu</div>
+          <div id="log-content">Sẵn sàng chiến đấu...</div>
+        </div>
+        <div class="battle-arena">
+          <div class="character-slot">
+            <div class="hp-bar-container">
+              <div>BẠN (HP: <span id="player-hp-text">100</span>)</div>
+              <div class="hp-bar">
+                <div class="hp-fill" id="player-hp"></div>
+              </div>
+            </div>
+            <img
+              src="boa.png"
+              alt="Player"
+              class="character-image player-idle"
+              id="player-image"
+            />
+          </div>
+          <div class="character-slot">
+            <div class="hp-bar-container">
+              <div>QUÁI (HP: <span id="boss-hp-text">100</span>)</div>
+              <div class="hp-bar"><div class="hp-fill" id="boss-hp"></div></div>
+            </div>
+            <img
+              src="quai.png"
+              alt="Boss"
+              class="character-image boss-idle"
+              id="boss-image"
+            />
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="view-container" id="view-review">
+      <div class="review-header">
+        <h1>GAME OVER</h1>
+        <p>
+          Thất bại là mẹ thành công. Hãy xem lại những gì mình đã chọn sai nhé!
+        </p>
+      </div>
+      <div class="review-card">
+        <div class="review-q-text" id="review-question">Nội dung câu hỏi?</div>
+        <div class="review-answers">
+          <div class="review-box review-wrong">
+            <b style="display: block; margin-bottom: 5px">❌ Bạn đã chọn:</b>
+            <span id="review-user-ans">Đáp án sai</span>
+          </div>
+          <div class="review-box review-correct">
+            <b style="display: block; margin-bottom: 5px">✅ Đáp án đúng:</b>
+            <span id="review-correct-ans">Đáp án đúng</span>
+          </div>
+        </div>
+      </div>
+      <button class="btn-play-again" id="btn-play-again">
+        🔄 CHƠI LẠI TỪ ĐẦU
+      </button>
+    </div>
+
+    <script>
+      // =========================================================================
+      // 🚨 BẮT BUỘC SỬA LẠI ĐOẠN NÀY: Dán đoạn cấu hình Firebase cũ của bạn vào đây
+      // =========================================================================
+      const firebaseConfig = {
+        apiKey: "AIzaSyDjD8h49NkAYiOX5YxIh7uZUaY14bDScho",
+        authDomain: "tienganh-66361.firebaseapp.com",
+        projectId: "tienganh-66361",
+        storageBucket: "tienganh-66361.firebasestorage.app",
+        messagingSenderId: "151221179372",
+        appId: "1:151221179372:web:d398f1fd5b5a935e8866c9",
+        measurementId: "G-0PV401H5XC",
+      };
+      firebase.initializeApp(firebaseConfig);
+      const db = firebase.firestore();
+
+      // Âm thanh gốc
+      const bgMusic = document.getElementById("bg-music");
+      bgMusic.volume = 1;
+      const sndSlash = new Audio("kiemchem.mp3");
+      const sndHit = new Audio(
+        "https://actions.google.com/sounds/v1/impacts/crash.ogg",
+      );
+      const sndWin = new Audio(
+        "https://actions.google.com/sounds/v1/cartoon/cartoon_success_fanfare.ogg",
+      );
+      const sndRongDanh = new Audio("rongdanh.mp3");
+      const sndSelect = new Audio("cute.mp3");
+      [sndSlash, sndHit, sndWin, sndRongDanh, sndSelect].forEach(
+        (snd) => (snd.volume = 0.5),
+      );
+
+      // DOM Elements
+      const navFile = document.getElementById("nav-file"),
+        navPlay = document.getElementById("nav-play");
+      const navSpeedrun = document.getElementById("nav-speedrun"),
+        navLeaderboard = document.getElementById("nav-leaderboard");
+      const views = ["file", "game", "review", "leaderboard"];
+      const questionLabel = document.getElementById("question-label"),
+        optionsContainer = document.getElementById("options-container");
+      const btnSubmit = document.getElementById("btn-submit"),
+        logContent = document.getElementById("log-content");
+      const playerHpBar = document.getElementById("player-hp"),
+        bossHpBar = document.getElementById("boss-hp");
+      const progressBarFill = document.getElementById("progress-bar-fill"),
+        progressText = document.getElementById("progress-text");
+      const bossImg = document.getElementById("boss-image"),
+        playerImg = document.getElementById("player-image");
+      const xpPopup = document.getElementById("xp-popup");
+      const gameModal = document.getElementById("game-modal"),
+        modalTitle = document.getElementById("modal-title"),
+        modalDesc = document.getElementById("modal-desc");
+      const speedrunTimerEl = document.getElementById("speedrun-timer");
+      const confirmModal = document.getElementById("confirm-speedrun-modal");
+
+      let questionPool = [],
+        activeQuestions = [],
+        currentQuestion = null,
+        selectedChoice = null;
+      let playerHealth = 100,
+        bossHealth = 100,
+        xp = 0,
+        level = 1,
+        waveProgress = 0,
+        combo = 0;
+      const MAX_WAVE = 10;
+      let isBossRound = false;
+      let wrongAnswersList = [],
+        currentReviewIndex = 0;
+
+      // Variables cho Leaderboard/Đăng Nhập
+      let currentPlayerName = "";
+      let deviceId = localStorage.getItem("lq_device_id");
+      if (!deviceId) {
+        deviceId = "dev_" + Math.random().toString(36).substr(2, 9);
+        localStorage.setItem("lq_device_id", deviceId);
+      }
+
+      // Speedrun
+      let isSpeedrunMode = false;
+      let srStartTime = 0,
+        srInterval = null,
+        srBossesKilled = 0,
+        srCorrectQuestions = new Set();
+
+      // ================= CƠ CHẾ ĐĂNG NHẬP VÀ ĐĂNG XUẤT =================
+      async function initAuth() {
+        try {
+          const userDoc = await db.collection("Users").doc(deviceId).get();
+          if (userDoc.exists) {
+            currentPlayerName = userDoc.data().playerName;
+            document.getElementById("player-name-input").value =
+              currentPlayerName;
+            document.getElementById("login-section").style.display = "none";
+            document.getElementById("device-selection").style.display = "flex";
+            db.collection("Users").doc(deviceId).update({
+              lastLogin: firebase.firestore.FieldValue.serverTimestamp(),
+            });
+          }
+        } catch (e) {
+          console.log(e);
+        }
+      }
+      initAuth();
+
+      document.getElementById("btn-confirm-name").onclick = async () => {
+        const name = document.getElementById("player-name-input").value.trim();
+        if (!name) return alert("Vui lòng nhập tên của bạn!");
+        currentPlayerName = name;
+
+        document.getElementById("login-section").style.display = "none";
+        document.getElementById("device-selection").style.display = "flex";
+
+        try {
+          await db.collection("Users").doc(deviceId).set({
+            playerName: name,
+            deviceId: deviceId,
+            lastLogin: firebase.firestore.FieldValue.serverTimestamp(),
+          });
+        } catch (e) {
+          console.log("Lỗi lưu User", e);
+        }
+      };
+
+      // XỬ LÝ NÚT ĐĂNG XUẤT
+      document.getElementById("nav-logout").onclick = () => {
+        localStorage.removeItem("lq_device_id");
+        location.reload(); // Tải lại trang web để sinh id mới -> bắt buộc nhập tên lại
+      };
+
+      document.getElementById("btn-play-pc").onclick = () => startGame(false);
+      document.getElementById("btn-play-mobile").onclick = () =>
+        startGame(true);
+
+      function startGame(isMobile) {
+        sndSelect.currentTime = 0;
+        sndSelect.play();
+        bgMusic.play().catch((e) => console.log(e));
+        if (isMobile) document.body.classList.add("mobile-mode");
+
+        document.getElementById("start-screen").style.opacity = "0";
+        setTimeout(() => {
+          document.getElementById("start-screen").style.visibility = "hidden";
+          switchView("file");
+          fetchData();
+        }, 600);
+      }
+
+      // ================= ĐIỀU HƯỚNG =================
+      function switchView(viewId) {
+        views.forEach((v) =>
+          document.getElementById(`view-${v}`).classList.remove("active"),
+        );
+        document.getElementById(`view-${viewId}`).classList.add("active");
+
+        document
+          .querySelectorAll(".nav-left a")
+          .forEach((a) => a.classList.remove("active"));
+        if (viewId === "file") navFile.classList.add("active");
+        if (viewId === "game" && !isSpeedrunMode)
+          navPlay.classList.add("active");
+        // Update menu Bảng Xếp Hạng hoặc Đua Top khi đang đua
+        if (viewId === "leaderboard") navLeaderboard.classList.add("active");
+        if (viewId === "game" && isSpeedrunMode)
+          navSpeedrun.classList.add("active");
+      }
+
+      navFile.onclick = () => {
+        if (!isSpeedrunMode) switchView("file");
+      };
+      navPlay.onclick = () => {
+        if (isSpeedrunMode) endSpeedrunMode(false, true);
+        switchView("game");
+      };
+
+      // ================= TÌM KIẾM CÂU HỎI (DATABASE) =================
+      function renderFileCards(data) {
+        const container = document.getElementById("file-content");
+        container.innerHTML = "";
+        data.forEach((q, idx) => {
+          let html = `<div class="qa-card"><div class="qa-question">Câu ${idx + 1}: ${q.NoiDung}</div>`;
+          ["A", "B", "C", "D"].forEach((c) => {
+            if (q[`DapAn${c}`]) {
+              let isCorrect = q.DapAnDung === c;
+              html += `<div class="qa-option ${isCorrect ? "correct" : ""}">${c}) ${q[`DapAn${c}`]}</div>`;
+            }
+          });
+          html += `</div>`;
+          container.innerHTML += html;
+        });
+      }
+
+      document
+        .getElementById("search-input")
+        .addEventListener("input", function (e) {
+          const txt = e.target.value.toLowerCase();
+          const filtered = questionPool.filter(
+            (q) =>
+              q.NoiDung.toLowerCase().includes(txt) ||
+              (q.DapAnA && q.DapAnA.toLowerCase().includes(txt)) ||
+              (q.DapAnB && q.DapAnB.toLowerCase().includes(txt)) ||
+              (q.DapAnC && q.DapAnC.toLowerCase().includes(txt)) ||
+              (q.DapAnD && q.DapAnD.toLowerCase().includes(txt)),
+          );
+          renderFileCards(filtered);
+        });
+
+      async function fetchData() {
+        try {
+          const snap = await db.collection("CauHoi").get();
+          questionPool = snap.docs.map((d) => d.data());
+          renderFileCards(questionPool);
+          activeQuestions = [...questionPool];
+          activeQuestions.sort(() => Math.random() - 0.5);
+          btnSubmit.disabled = false;
+          fetchNewQuestion();
+          updateUI();
+        } catch (e) {
+          document.getElementById("file-content").innerHTML =
+            `<div style="color:red; text-align:center; grid-column:1/-1;">Lỗi kết nối Firebase: Hãy thay lại API Key!</div>`;
+        }
+      }
+
+      // ================= BẢNG XẾP HẠNG (LUÔN BẤM ĐƯỢC) =================
+      navLeaderboard.onclick = () => {
+        switchView("leaderboard");
+        fetchLeaderboard();
+      };
+
+      async function fetchLeaderboard() {
+        const lbSpeed = document.getElementById("lb-speed-body");
+        const lbBoss = document.getElementById("lb-boss-body");
+        lbSpeed.innerHTML = `<tr><td colspan="3">Đang tải...</td></tr>`;
+        lbBoss.innerHTML = `<tr><td colspan="3">Đang tải...</td></tr>`;
+
+        try {
+          const speedSnap = await db
+            .collection("Leaderboard")
+            .where("timeFinish", "<", 999999)
+            .orderBy("timeFinish", "asc")
+            .limit(10)
+            .get();
+          lbSpeed.innerHTML = "";
+          speedSnap.docs.forEach((doc, idx) => {
+            const data = doc.data();
+            const m = String(Math.floor(data.timeFinish / 60)).padStart(2, "0");
+            const s = String(data.timeFinish % 60).padStart(2, "0");
+            lbSpeed.innerHTML += `<tr><td>${idx + 1}</td><td>${data.playerName}</td><td>${m}:${s}</td></tr>`;
+          });
+          if (speedSnap.empty)
+            lbSpeed.innerHTML = `<tr><td colspan="3">Chưa có dữ liệu</td></tr>`;
+
+          const bossSnap = await db
+            .collection("Leaderboard")
+            .orderBy("bossKilled", "desc")
+            .limit(10)
+            .get();
+          lbBoss.innerHTML = "";
+          bossSnap.docs.forEach((doc, idx) => {
+            const data = doc.data();
+            lbBoss.innerHTML += `<tr><td>${idx + 1}</td><td>${data.playerName}</td><td>${data.bossKilled}</td></tr>`;
+          });
+          if (bossSnap.empty)
+            lbBoss.innerHTML = `<tr><td colspan="3">Chưa có dữ liệu</td></tr>`;
+        } catch (err) {
+          console.log(err);
+        }
+      }
+
+      // ================= ĐUA TOP & BẢNG XÁC NHẬN =================
+      navSpeedrun.onclick = () => {
+        // ĐANG CHƠI MÀ LỠ BẤM SANG BẢNG XẾP HẠNG THÌ NÚT NÀY CHO PHÉP QUAY VỀ GAME
+        if (isSpeedrunMode) {
+          switchView("game");
+          return;
+        }
+        confirmModal.style.display = "flex";
+      };
+
+      // Nút Hủy Bỏ trong Modal Luật Đua Top
+      document.getElementById("btn-confirm-no").onclick = () => {
+        confirmModal.style.display = "none";
+        switchView("file"); // Nhảy về GD đáp án file
+      };
+
+      // Nút Chiến Luôn trong Modal Luật Đua Top
+      document.getElementById("btn-confirm-yes").onclick = () => {
+        confirmModal.style.display = "none";
+        switchView("game");
+
+        isSpeedrunMode = true;
+
+        // CHỈ KHÓA NÚT CHƠI GAME VÀ FILE ĐÁP ÁN (Bảng xếp hạng KHÔNG bị khóa)
+        navPlay.style.pointerEvents = "none";
+        navPlay.style.opacity = "0.5";
+        navFile.style.pointerEvents = "none";
+        navFile.style.opacity = "0.5";
+        speedrunTimerEl.style.display = "block";
+
+        playerHealth = 100;
+        bossHealth = 100;
+        xp = 0;
+        level = 1;
+        waveProgress = 0;
+        combo = 0;
+        isBossRound = false;
+        bossImg.src = "quai.png";
+        playerImg.src = "boa.png";
+        srBossesKilled = 0;
+        srCorrectQuestions.clear();
+
+        activeQuestions = [...questionPool];
+        activeQuestions.sort(() => Math.random() - 0.5);
+
+        srStartTime = Date.now();
+        clearInterval(srInterval);
+        srInterval = setInterval(() => {
+          const diff = Math.floor((Date.now() - srStartTime) / 1000);
+          const m = String(Math.floor(diff / 60)).padStart(2, "0");
+          const s = String(diff % 60).padStart(2, "0");
+          speedrunTimerEl.innerText = `⏱ ${m}:${s}`;
+        }, 1000);
+
+        updateUI();
+        fetchNewQuestion();
+      };
+
+      function endSpeedrunMode(isWin, forceQuit = false) {
+        clearInterval(srInterval);
+        isSpeedrunMode = false;
+
+        // MỞ KHÓA NÚT CHƠI GAME VÀ FILE ĐÁP ÁN KHI KẾT THÚC
+        navPlay.style.pointerEvents = "auto";
+        navPlay.style.opacity = "1";
+        navFile.style.pointerEvents = "auto";
+        navFile.style.opacity = "1";
+        speedrunTimerEl.style.display = "none";
+
+        if (forceQuit) return;
+
+        const diff = Math.floor((Date.now() - srStartTime) / 1000);
+        const finalTime = isWin ? diff : 999999;
+
+        db.collection("Leaderboard").add({
+          playerName: currentPlayerName,
+          timeFinish: finalTime,
+          bossKilled: srBossesKilled,
+          timestamp: firebase.firestore.FieldValue.serverTimestamp(),
+        });
+
+        if (isWin) {
+          showModal(
+            "🏆 CHÚC MỪNG!",
+            `Vượt toàn bộ câu hỏi trong ${diff} giây và hạ ${srBossesKilled} Boss!`,
+            "#3b82f6",
+            () => {
+              switchView("leaderboard");
+              fetchLeaderboard();
+            },
+          );
+        } else {
+          showModal(
+            "💀 TỬ TRẬN!",
+            `Thành tích diệt ${srBossesKilled} Boss đã được lưu!`,
+            "#ef4444",
+            () => {
+              switchView("leaderboard");
+              fetchLeaderboard();
+            },
+          );
+        }
+      }
+
+      // ================= LOGIC GAME CƠ BẢN =================
+      function updateUI() {
+        document.getElementById("xp-display").innerText = `${xp} XP`;
+        document.getElementById("level-display").innerText = `Level ${level}`;
+        const maxBHP = isBossRound ? 200 : 100;
+        playerHpBar.style.width = `${Math.max(0, playerHealth)}%`;
+        bossHpBar.style.width = `${Math.max(0, (bossHealth / maxBHP) * 100)}%`;
+        document.getElementById("player-hp-text").innerText = playerHealth;
+        document.getElementById("boss-hp-text").innerText = bossHealth;
+        if (isBossRound) {
+          progressText.innerText = "🔥 ĐÁNH BOSS 🔥";
+          progressBarFill.style.width = "100%";
+          progressBarFill.style.backgroundColor = "#ef4444";
+        } else {
+          progressText.innerText = `Ải: ${waveProgress}/${MAX_WAVE}`;
+          progressBarFill.style.width = `${(waveProgress / MAX_WAVE) * 100}%`;
+          progressBarFill.style.backgroundColor = "#3b82f6";
+        }
+      }
+
+      function fetchNewQuestion() {
+        if (activeQuestions.length === 0 && !isSpeedrunMode) {
+          activeQuestions = [...questionPool];
+          activeQuestions.sort(() => Math.random() - 0.5);
+        }
+        currentQuestion = activeQuestions.pop();
+        selectedChoice = null;
+        questionLabel.innerText = currentQuestion.NoiDung;
+        document.getElementById("boss-badge").style.display = isBossRound
+          ? "inline"
+          : "none";
+
+        optionsContainer.innerHTML = "";
+        ["A", "B", "C", "D"].forEach((c) => {
+          if (currentQuestion[`DapAn${c}`]) {
+            const btn = document.createElement("button");
+            btn.className = "option-btn";
+            btn.innerText = `${c}) ${currentQuestion[`DapAn${c}`]}`;
+            btn.onclick = () => {
+              // BẬT TIẾNG CUTE.MP3 KHI BẤM CHỌN ĐÁP ÁN
+              sndSelect.currentTime = 0;
+              sndSelect.play();
+
+              document
+                .querySelectorAll(".option-btn")
+                .forEach((b) => b.classList.remove("selected"));
+              btn.classList.add("selected");
+              selectedChoice = c;
+            };
+            optionsContainer.appendChild(btn);
+          }
+        });
+      }
+
+      btnSubmit.onclick = () => {
+        if (!selectedChoice) return;
+
+        if (selectedChoice === currentQuestion.DapAnDung) {
+          // ==================== PLAYER ĐÁNH BOSS ====================
+          let isCrit = Math.random() < 0.2;
+
+          playerImg.src = "boadanh.png";
+          playerImg.classList.add("player-attack");
+          setTimeout(() => {
+            playerImg.classList.remove("player-attack");
+            playerImg.src = "boa.png";
+          }, 400);
+
+          bossImg.classList.add("take-damage");
+          setTimeout(() => bossImg.classList.remove("take-damage"), 400);
+
+          xpPopup.innerText = isCrit ? "🔥 +10 XP (CRIT)" : "🪙 +10 XP";
+          xpPopup.style.color = isCrit ? "#f97316" : "#eab308";
+          xpPopup.classList.remove("show-xp");
+          void xpPopup.offsetWidth;
+          xpPopup.classList.add("show-xp");
+
+          xp += 10;
+          waveProgress++;
+          logContent.innerHTML = `<b style='color:#22c55e'>⚔️ CHÍNH XÁC! Tấn công thành công!</b>`;
+
+          if (isSpeedrunMode) {
+            srCorrectQuestions.add(currentQuestion.NoiDung);
+            if (srCorrectQuestions.size >= questionPool.length) {
+              setTimeout(() => endSpeedrunMode(true), 1000);
+            }
+          }
+
+          let dmg = isBossRound ? (isCrit ? 60 : 40) : isCrit ? 80 : 50;
+          let atkSound = isBossRound ? sndRongDanh : sndSlash;
+
+          // Phát tiếng đánh
+          atkSound.currentTime = 0;
+          atkSound.play();
+
+          // TẮT ÂM THANH KIEMCHEM.MP3 CHUẨN XÁC SAU 1 GIÂY
+          if (!isBossRound) {
+            setTimeout(() => {
+              sndSlash.pause();
+              sndSlash.currentTime = 0;
+            }, 1000);
+          }
+
+          bossHealth -= dmg;
+
+          if (bossHealth <= 0) {
+            if (isBossRound) {
+              if (isSpeedrunMode) srBossesKilled++;
+              isBossRound = false;
+              waveProgress = 0;
+              bossImg.src = "quai.png";
+            } else {
+              if (waveProgress >= MAX_WAVE) {
+                isBossRound = true;
+                waveProgress = 0;
+                bossImg.src = "ronglv2.png";
+              }
+            }
+            bossHealth = isBossRound ? 200 : 100;
+          }
+        } else {
+          // ==================== BOSS ĐÁNH PLAYER ====================
+          bossImg.src = isBossRound ? "rongdanh.png" : "quaidanh.png";
+          bossImg.classList.add("boss-attack");
+          setTimeout(() => {
+            bossImg.classList.remove("boss-attack");
+            bossImg.src = isBossRound ? "ronglv2.png" : "quai.png";
+          }, 400);
+
+          document.body.classList.add("shake");
+          setTimeout(() => document.body.classList.remove("shake"), 300);
+
+          playerImg.classList.add("take-damage");
+          setTimeout(() => playerImg.classList.remove("take-damage"), 400);
+
+          sndHit.currentTime = 0;
+          sndHit.play();
+
+          xp = Math.max(0, xp - 5);
+          let dmg = isBossRound ? 35 : 20;
+          playerHealth -= dmg;
+          logContent.innerHTML = `<b style='color:#ef4444'>🛡️ SAI RỒI! Bị quái vật phản công (-${dmg}HP).</b>`;
+
+          if (!isSpeedrunMode) {
+            const choiceTextMap = {
+              A: currentQuestion.DapAnA,
+              B: currentQuestion.DapAnB,
+              C: currentQuestion.DapAnC,
+              D: currentQuestion.DapAnD,
+            };
+            wrongAnswersList.push({
+              question: currentQuestion.NoiDung,
+              userChoice: `${selectedChoice}) ${choiceTextMap[selectedChoice]}`,
+              correctChoice: `${currentQuestion.DapAnDung}) ${choiceTextMap[currentQuestion.DapAnDung]}`,
+            });
+          }
+        }
+
+        updateUI();
+
+        if (playerHealth <= 0) {
+          if (isSpeedrunMode) {
+            endSpeedrunMode(false);
+          } else {
+            sndHit.play();
+            if (wrongAnswersList.length > 0) {
+              const lastWrong = wrongAnswersList[wrongAnswersList.length - 1];
+              document.getElementById("review-question").innerText =
+                lastWrong.question;
+              document.getElementById("review-user-ans").innerText =
+                lastWrong.userChoice;
+              document.getElementById("review-correct-ans").innerText =
+                lastWrong.correctChoice;
+            }
+            switchView("review");
+          }
+        } else {
+          setTimeout(fetchNewQuestion, 800);
+        }
+      };
+
+      function showModal(title, desc, color, callback) {
+        modalTitle.innerText = title;
+        modalTitle.style.color = color;
+        modalDesc.innerText = desc;
+        modalCallback = callback;
+        gameModal.style.display = "flex";
+      }
+      function closeModal() {
+        gameModal.style.display = "none";
+        if (modalCallback) {
+          modalCallback();
+          modalCallback = null;
+        }
+      }
+
+      document
+        .getElementById("btn-play-again")
+        .addEventListener("click", () => {
+          playerHealth = 100;
+          bossHealth = 100;
+          xp = 0;
+          level = 1;
+          waveProgress = 0;
+          combo = 0;
+          isBossRound = false;
+          bossImg.src = "quai.png";
+          playerImg.src = "boa.png";
+          wrongAnswersList = [];
+          updateUI();
+          fetchNewQuestion();
+          switchView("game");
+        });
+    </script>
+  </body>
+</html>
