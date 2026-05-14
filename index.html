@@ -1,30 +1,33 @@
 <!doctype html>
-<html lang="en">
+<html lang="vi">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no"
+    />
     <title>LearnQuest - 2D Action Quiz</title>
+
     <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
     <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-firestore.js"></script>
-    <audio id="bg-music" loop>
-      <source src="nhacchill.mp3" type="audio/mpeg" />
-    </audio>
+
     <style>
       * {
         margin: 0;
         padding: 0;
         box-sizing: border-box;
-        font-family: "Segoe UI", sans-serif;
+        font-family: "Segoe UI", Tahoma, Geneva, Verdana, sans-serif;
       }
       body {
         height: 100vh;
+        height: 100dvh; /* Fix lỗi thanh điều hướng trên mobile */
         display: flex;
         flex-direction: column;
         background-color: #f4f6f8;
         overflow: hidden;
       }
 
-      /* NAVBAR */
+      /* ================= NAVBAR ================= */
       .navbar {
         background-color: #1e3a5f;
         color: white;
@@ -34,6 +37,7 @@
         align-items: center;
         padding: 0 30px;
         z-index: 100;
+        flex-shrink: 0;
       }
       .nav-left,
       .nav-right {
@@ -84,26 +88,30 @@
         color: #ff4d4d;
       }
 
+      /* ================= VIEWS CONTAINER ================= */
       .view-container {
         display: none;
         flex: 1;
         width: 100%;
         height: calc(100vh - 60px);
+        overflow-y: auto;
       }
       .view-container.active {
         display: flex;
       }
 
-      /* GIAO DIỆN GAME CHÍNH */
+      /* ================= GIAO DIỆN GAME CHÍNH ================= */
       .main-container {
         flex: 1;
         overflow: hidden;
+        flex-direction: row;
       }
       .quiz-section {
         flex: 4;
         padding: 40px;
         display: flex;
         flex-direction: column;
+        overflow-y: auto;
       }
       .quiz-box {
         background: white;
@@ -125,6 +133,7 @@
         color: #222;
         margin-bottom: 30px;
         min-height: 50px;
+        line-height: 1.5;
       }
       .options-grid {
         display: grid;
@@ -145,7 +154,7 @@
         box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
         width: 100%;
       }
-      .option-btn:hover {
+      .option-btn:hover:not(:disabled) {
         transform: translateY(-3px);
         box-shadow: 0 6px 12px rgba(59, 130, 246, 0.3);
         filter: brightness(1.1);
@@ -156,6 +165,19 @@
         box-shadow: 0 0 15px rgba(59, 130, 246, 0.5);
         transform: scale(1.02);
       }
+      .option-btn.correct-ans {
+        background: #22c55e !important;
+        border: 2px solid #ffffff !important;
+        color: white !important;
+        box-shadow: 0 0 15px rgba(34, 197, 94, 0.5) !important;
+      }
+      .option-btn.wrong-ans {
+        background: #ef4444 !important;
+        border: 2px solid #ffffff !important;
+        color: white !important;
+        box-shadow: 0 0 15px rgba(239, 68, 68, 0.5) !important;
+      }
+
       .bottom-actions {
         margin-top: 30px;
         border-top: 1px solid #eee;
@@ -184,6 +206,7 @@
         display: flex;
         justify-content: space-between;
         align-items: center;
+        position: relative;
       }
       .submit-btn {
         background-color: #3b82f6;
@@ -195,6 +218,10 @@
         font-weight: bold;
         cursor: pointer;
         transition: 0.2s;
+      }
+      .submit-btn:disabled {
+        background-color: #94a3b8;
+        cursor: not-allowed;
       }
 
       .game-section {
@@ -258,26 +285,28 @@
         height: 100%;
         background-color: #ef4444;
         width: 100%;
-        transition: width 0.3s;
+        transition: width 0.3s ease-out;
       }
       .battle-log {
-        background-color: #1e293b;
-        color: #cbd5e1;
-        padding: 20px;
-        border-radius: 12px;
-        height: 120px;
-        font-size: 1.1rem;
+        position: absolute;
+        top: 20px;
+        left: 10px;
+        right: 10px;
+        height: 75px;
+        padding: 15px 10px 10px 10px;
+        font-size: 0.9rem;
         z-index: 10;
+        background: rgba(255, 255, 255, 0.85);
+        border-radius: 10px;
       }
       .battle-log-title {
-        background-color: #0f172a;
-        display: inline-block;
-        padding: 5px 15px;
-        border-radius: 5px;
-        margin-top: -35px;
-        margin-bottom: 10px;
-        font-size: 0.9rem;
+        margin-top: -27px;
+        font-size: 0.8rem;
+        padding: 4px 10px;
+        background: #3b82f6;
         color: white;
+        border-radius: 10px;
+        display: inline-block;
       }
 
       #speedrun-timer {
@@ -298,20 +327,16 @@
 
       /* ================= HIỆU ỨNG CHIẾN ĐẤU ================= */
       @keyframes shake {
-        0% {
+        0%,
+        100% {
           transform: translateX(0);
         }
-        25% {
+        25%,
+        75% {
           transform: translateX(10px);
         }
         50% {
           transform: translateX(-10px);
-        }
-        75% {
-          transform: translateX(10px);
-        }
-        100% {
-          transform: translateX(0);
         }
       }
       .shake {
@@ -356,28 +381,24 @@
         animation: flashRed 0.4s ease;
       }
       @keyframes playerAttackAnim {
-        0% {
+        0%,
+        100% {
           transform: translateX(0);
         }
         50% {
           transform: translateX(60px) scale(1.1);
-        }
-        100% {
-          transform: translateX(0);
         }
       }
       .player-attack {
         animation: playerAttackAnim 0.4s ease;
       }
       @keyframes bossAttackAnim {
-        0% {
+        0%,
+        100% {
           transform: translateX(0);
         }
         50% {
           transform: translateX(-60px) scale(1.1);
-        }
-        100% {
-          transform: translateX(0);
         }
       }
       .boss-attack {
@@ -388,9 +409,7 @@
           opacity: 0;
           transform: translateY(20px);
         }
-        20% {
-          opacity: 1;
-        }
+        20%,
         80% {
           opacity: 1;
         }
@@ -403,13 +422,12 @@
         animation: floatUp 1.5s ease-out forwards;
       }
 
-      /* GIAO DIỆN FILE ĐÁP ÁN & BẢNG XẾP HẠNG & REVIEW */
+      /* ================= GIAO DIỆN FILE, BẢNG XẾP HẠNG, REVIEW ================= */
       #view-file {
         background-color: #e2e8f0;
         flex-direction: column;
         align-items: center;
         padding: 30px 20px;
-        overflow-y: auto;
       }
       .file-header {
         text-align: center;
@@ -487,7 +505,6 @@
         flex-direction: column;
         align-items: center;
         padding: 30px 20px;
-        overflow-y: auto;
       }
       .lb-container {
         display: flex;
@@ -596,7 +613,7 @@
         cursor: pointer;
       }
 
-      /* MODAL & START SCREEN */
+      /* ================= MODAL & START SCREEN ================= */
       .custom-modal-overlay {
         position: fixed;
         top: 0;
@@ -627,6 +644,7 @@
         font-weight: bold;
         cursor: pointer;
         transition: 0.2s;
+        margin-top: 15px;
       }
 
       .start-screen-overlay {
@@ -655,7 +673,6 @@
         margin-bottom: 15px;
         text-shadow: 0 0 20px #3b82f6;
       }
-
       .login-container {
         display: flex;
         flex-direction: column;
@@ -683,7 +700,6 @@
         font-weight: bold;
         cursor: pointer;
       }
-
       .device-selection {
         display: none;
         gap: 20px;
@@ -708,17 +724,18 @@
         background: linear-gradient(135deg, #10b981 0%, #059669 100%);
       }
 
-      body.mobile-mode #view-game {
+      /* ================= MOBILE MODE FIXES ================= */
+      body.mobile-mode .main-container {
         flex-direction: column-reverse;
       }
       body.mobile-mode .game-section {
-        flex: unset;
-        height: 45vh;
+        flex: 1;
+        min-height: 40vh;
         padding: 10px;
       }
       body.mobile-mode .quiz-section {
-        flex: unset;
-        height: 55vh;
+        flex: 1;
+        min-height: 45vh;
         padding: 10px;
       }
       body.mobile-mode .battle-arena {
@@ -727,9 +744,21 @@
       body.mobile-mode .character-image {
         width: 130px;
       }
+
+      .review-list-container::-webkit-scrollbar {
+        width: 8px;
+      }
+      .review-list-container::-webkit-scrollbar-thumb {
+        background: #3b82f6;
+        border-radius: 10px;
+      }
     </style>
   </head>
   <body>
+    <audio id="bg-music" loop preload="auto">
+      <source src="nhacchill.mp3" type="audio/mpeg" />
+    </audio>
+
     <div class="start-screen-overlay" id="start-screen">
       <div class="start-content">
         <h1 class="start-title">LearnQuest</h1>
@@ -760,7 +789,7 @@
     <div class="custom-modal-overlay" id="game-modal">
       <div class="custom-modal">
         <h2 id="modal-title">Tiêu đề</h2>
-        <p id="modal-desc">Nội dung</p>
+        <p id="modal-desc" style="margin: 15px 0">Nội dung</p>
         <button onclick="closeModal()">Đồng ý</button>
       </div>
     </div>
@@ -819,8 +848,9 @@
         </div>
       </div>
     </div>
-
-    <div class="navbar">
+  </body>
+</html>
+<div class="navbar">
       <div class="nav-left">
         <div class="logo">LearnQuest</div>
         <a href="#" id="nav-file" class="active">📁 File Đáp Án</a>
@@ -839,50 +869,28 @@
       <div class="file-header">
         <h1>📚 TÀI LIỆU ÔN TẬP</h1>
         <div class="search-container">
-          <input
-            type="text"
-            id="search-input"
-            placeholder="Nhập từ khóa câu hỏi, đáp án..."
-          />
+          <input type="text" id="search-input" placeholder="Nhập từ khóa câu hỏi, đáp án..." />
           <button id="btn-search">🔍 Tìm kiếm</button>
         </div>
       </div>
       <div class="file-grid" id="file-content">
-        <div
-          style="
-            text-align: center;
-            grid-column: 1/-1;
-            color: #64748b;
-            font-size: 1.2rem;
-            margin-top: 50px;
-          "
-        >
+        <div style="text-align: center; grid-column: 1/-1; color: #64748b; font-size: 1.2rem; margin-top: 50px;">
           ⏳ Đang tải dữ liệu từ Database...
         </div>
       </div>
     </div>
 
     <div class="view-container" id="view-leaderboard">
-      <h1 style="color: #1e3a5f; margin-bottom: 30px; font-size: 2rem">
-        🏆 BẢNG XẾP HẠNG TỔNG 🏆
-      </h1>
+      <h1 style="color: #1e3a5f; margin-bottom: 30px; font-size: 2rem">🏆 BẢNG XẾP HẠNG TỔNG 🏆</h1>
       <div class="lb-container">
         <div class="lb-box">
-          <h2 class="lb-title" style="color: #3b82f6">
-            ⚡ Hoàn Thành Nhanh Nhất
-          </h2>
+          <h2 class="lb-title" style="color: #3b82f6">⚡ Hoàn Thành Nhanh Nhất</h2>
           <table class="leaderboard-table">
             <thead>
-              <tr>
-                <th>Top</th>
-                <th>Người Chơi</th>
-                <th>Thời Gian</th>
-              </tr>
+              <tr><th>Top</th><th>Người Chơi</th><th>Thời Gian</th></tr>
             </thead>
             <tbody id="lb-speed-body">
-              <tr>
-                <td colspan="3">Đang tải...</td>
-              </tr>
+              <tr><td colspan="3">Đang tải...</td></tr>
             </tbody>
           </table>
         </div>
@@ -890,16 +898,10 @@
           <h2 class="lb-title" style="color: #ef4444">🐉 Sát Thủ Diệt Boss</h2>
           <table class="leaderboard-table">
             <thead>
-              <tr>
-                <th>Top</th>
-                <th>Người Chơi</th>
-                <th>Số Boss</th>
-              </tr>
+              <tr><th>Top</th><th>Người Chơi</th><th>Số Boss</th></tr>
             </thead>
             <tbody id="lb-boss-body">
-              <tr>
-                <td colspan="3">Đang tải...</td>
-              </tr>
+              <tr><td colspan="3">Đang tải...</td></tr>
             </tbody>
           </table>
         </div>
@@ -911,9 +913,7 @@
         <div class="quiz-box">
           <h2 class="quiz-title">Challenge</h2>
           <p class="question-text">
-            <span id="boss-badge" style="color: #ef4444; display: none"
-              ><b>[Boss] </b></span
-            >
+            <span id="boss-badge" style="color: #ef4444; display: none"><b>[Boss] </b></span>
             <span id="question-label">Đang tải dữ liệu từ máy chủ...</span>
           </p>
           <div class="options-grid" id="options-container"></div>
@@ -922,31 +922,18 @@
               <div class="progress-bar">
                 <div class="progress-fill" id="progress-bar-fill"></div>
               </div>
-              <span id="progress-text" style="font-weight: bold; color: #555"
-                >0/10</span
-              >
+              <span id="progress-text" style="font-weight: bold; color: #555">0/10</span>
             </div>
             <div class="submit-row">
-              <div
-                id="xp-popup"
-                style="
-                  font-weight: bold;
-                  font-size: 1.2rem;
-                  opacity: 0;
-                  position: absolute;
-                  margin-top: -40px;
-                "
-              ></div>
-              <button class="submit-btn" id="btn-submit" disabled>
-                Xác Nhận & Tấn Công
-              </button>
+              <div id="xp-popup" style="font-weight: bold; font-size: 1.2rem; opacity: 0; position: absolute; margin-top: -40px;"></div>
+              <button class="submit-btn" id="btn-submit" disabled>Xác Nhận & Tấn Công</button>
             </div>
           </div>
         </div>
       </div>
       <div class="game-section">
         <div id="speedrun-timer">⏱ 00:00</div>
-        <video autoplay loop muted class="bg-video">
+        <video autoplay loop muted playsinline class="bg-video">
           <source src="nen.mp4" type="video/mp4" />
         </video>
         <div class="battle-log">
@@ -957,28 +944,16 @@
           <div class="character-slot">
             <div class="hp-bar-container">
               <div>BẠN (HP: <span id="player-hp-text">100</span>)</div>
-              <div class="hp-bar">
-                <div class="hp-fill" id="player-hp"></div>
-              </div>
+              <div class="hp-bar"><div class="hp-fill" id="player-hp"></div></div>
             </div>
-            <img
-              src="boa.png"
-              alt="Player"
-              class="character-image player-idle"
-              id="player-image"
-            />
+            <img src="boa.png" alt="Player" class="character-image player-idle" id="player-image" />
           </div>
           <div class="character-slot">
             <div class="hp-bar-container">
               <div>QUÁI (HP: <span id="boss-hp-text">100</span>)</div>
               <div class="hp-bar"><div class="hp-fill" id="boss-hp"></div></div>
             </div>
-            <img
-              src="quai.png"
-              alt="Boss"
-              class="character-image boss-idle"
-              id="boss-image"
-            />
+            <img src="quai.png" alt="Boss" class="character-image boss-idle" id="boss-image" />
           </div>
         </div>
       </div>
@@ -987,31 +962,15 @@
     <div class="view-container" id="view-review">
       <div class="review-header">
         <h1>GAME OVER</h1>
-        <p>
-          Thất bại là mẹ thành công. Hãy xem lại những gì mình đã chọn sai nhé!
-        </p>
+        <p>Thất bại là mẹ thành công. Hãy xem lại toàn bộ những câu đã chọn sai nhé!</p>
       </div>
-      <div class="review-card">
-        <div class="review-q-text" id="review-question">Nội dung câu hỏi?</div>
-        <div class="review-answers">
-          <div class="review-box review-wrong">
-            <b style="display: block; margin-bottom: 5px">❌ Bạn đã chọn:</b>
-            <span id="review-user-ans">Đáp án sai</span>
-          </div>
-          <div class="review-box review-correct">
-            <b style="display: block; margin-bottom: 5px">✅ Đáp án đúng:</b>
-            <span id="review-correct-ans">Đáp án đúng</span>
-          </div>
-        </div>
-      </div>
-      <button class="btn-play-again" id="btn-play-again">
-        🔄 CHƠI LẠI TỪ ĐẦU
-      </button>
+      <div id="review-list-container" style="width: 100%; max-width: 800px; display: flex; flex-direction: column; gap: 20px; overflow-y: auto; max-height: 60vh; padding: 10px; margin-bottom: 20px;"></div>
+      <button class="btn-play-again" id="btn-play-again" style="margin-top: 0">Chơi Lại</button>
     </div>
 
     <script>
       // =========================================================================
-      // 🚨 BẮT BUỘC SỬA LẠI ĐOẠN NÀY: Dán đoạn cấu hình Firebase cũ của bạn vào đây
+      // KHỞI TẠO FIREBASE (Đã giữ nguyên cấu hình của bạn)
       // =========================================================================
       const firebaseConfig = {
         apiKey: "AIzaSyDjD8h49NkAYiOX5YxIh7uZUaY14bDScho",
@@ -1025,543 +984,609 @@
       firebase.initializeApp(firebaseConfig);
       const db = firebase.firestore();
 
-      // Âm thanh gốc
+      // =========================================================================
+      // KHỞI TẠO ÂM THANH
+      // =========================================================================
       const bgMusic = document.getElementById("bg-music");
       bgMusic.volume = 1;
       const sndSlash = new Audio("kiemchem.mp3");
-      const sndHit = new Audio(
-        "https://actions.google.com/sounds/v1/impacts/crash.ogg",
-      );
-      const sndWin = new Audio(
-        "https://actions.google.com/sounds/v1/cartoon/cartoon_success_fanfare.ogg",
-      );
+      const sndHit = new Audio("https://actions.google.com/sounds/v1/impacts/crash.ogg");
+      const sndWin = new Audio("https://actions.google.com/sounds/v1/cartoon/cartoon_success_fanfare.ogg");
       const sndRongDanh = new Audio("rongdanh.mp3");
-      const sndSelect = new Audio("cute.mp3");
-      [sndSlash, sndHit, sndWin, sndRongDanh, sndSelect].forEach(
-        (snd) => (snd.volume = 0.5),
-      );
+      const sndCute = new Audio("cute.mp3");
 
-      // DOM Elements
-      const navFile = document.getElementById("nav-file"),
-        navPlay = document.getElementById("nav-play");
-      const navSpeedrun = document.getElementById("nav-speedrun"),
-        navLeaderboard = document.getElementById("nav-leaderboard");
-      const views = ["file", "game", "review", "leaderboard"];
-      const questionLabel = document.getElementById("question-label"),
-        optionsContainer = document.getElementById("options-container");
-      const btnSubmit = document.getElementById("btn-submit"),
-        logContent = document.getElementById("log-content");
-      const playerHpBar = document.getElementById("player-hp"),
-        bossHpBar = document.getElementById("boss-hp");
-      const progressBarFill = document.getElementById("progress-bar-fill"),
-        progressText = document.getElementById("progress-text");
-      const bossImg = document.getElementById("boss-image"),
-        playerImg = document.getElementById("player-image");
-      const xpPopup = document.getElementById("xp-popup");
-      const gameModal = document.getElementById("game-modal"),
-        modalTitle = document.getElementById("modal-title"),
-        modalDesc = document.getElementById("modal-desc");
-      const speedrunTimerEl = document.getElementById("speedrun-timer");
-      const confirmModal = document.getElementById("confirm-speedrun-modal");
+      // Hàm gọi nhạc sau khi người dùng tương tác (Fix lỗi autoplay)
+      function playBackgroundMusic() {
+        bgMusic.play().catch(e => console.log("Trình duyệt chặn Audio:", e));
+      }
 
-      let questionPool = [],
-        activeQuestions = [],
-        currentQuestion = null,
-        selectedChoice = null;
-      let playerHealth = 100,
-        bossHealth = 100,
-        xp = 0,
-        level = 1,
-        waveProgress = 0,
-        combo = 0;
-      const MAX_WAVE = 10;
+      // =========================================================================
+      // BIẾN TOÀN CỤC VÀ STATE TRÒ CHƠI
+      // =========================================================================
+      let playerName = "";
+      let playerHealth = 100;
+      let bossHealth = 100;
+      let level = 1;
+      let xp = 0;
+      let combo = 0;
       let isBossRound = false;
-      let wrongAnswersList = [],
-        currentReviewIndex = 0;
+      let waveProgress = 0; // 0 đến 9
 
-      // Variables cho Leaderboard/Đăng Nhập
-      let currentPlayerName = "";
-      let deviceId = localStorage.getItem("lq_device_id");
-      if (!deviceId) {
-        deviceId = "dev_" + Math.random().toString(36).substr(2, 9);
-        localStorage.setItem("lq_device_id", deviceId);
-      }
+      let allQuestions = [];
+      let currentQuestion = null;
+      let selectedAnswer = null;
+      let modalCallback = null;
+      let mistakesLog = [];
 
-      // Speedrun
+      // SPEEDRUN VARIABLES
       let isSpeedrunMode = false;
-      let srStartTime = 0,
-        srInterval = null,
-        srBossesKilled = 0,
-        srCorrectQuestions = new Set();
+      let srStartTime = 0;
+      let srTimerInterval = null;
+      let srCurrentQIndex = 0;
+      let srBossKills = 0;
+      // =========================================================================
+      // HÀM BỘ LỌC CHỐNG CHẠY CODE HTML/CSS/JS BẬY BẠ
+      // =========================================================================
+      function escapeHTML(str) {
+        if (!str) return "";
+        return String(str)
+          .replace(/&/g, "&amp;")
+          .replace(/</g, "&lt;")
+          .replace(/>/g, "&gt;")
+          .replace(/"/g, "&quot;")
+          .replace(/'/g, "&#039;");
+      }
+      // =========================================================================
+      // QUẢN LÝ GIAO DIỆN & NAVIGATION
+      // =========================================================================
+      const views = {
+        file: document.getElementById("view-file"),
+        game: document.getElementById("view-game"),
+        leaderboard: document.getElementById("view-leaderboard"),
+        review: document.getElementById("view-review"),
+      };
+      const navLinks = {
+        file: document.getElementById("nav-file"),
+        game: document.getElementById("nav-play"),
+        leaderboard: document.getElementById("nav-leaderboard"),
+        speedrun: document.getElementById("nav-speedrun"),
+      };
 
-      // ================= CƠ CHẾ ĐĂNG NHẬP VÀ ĐĂNG XUẤT =================
-      async function initAuth() {
-        try {
-          const userDoc = await db.collection("Users").doc(deviceId).get();
-          if (userDoc.exists) {
-            currentPlayerName = userDoc.data().playerName;
-            document.getElementById("player-name-input").value =
-              currentPlayerName;
-            document.getElementById("login-section").style.display = "none";
-            document.getElementById("device-selection").style.display = "flex";
-            db.collection("Users").doc(deviceId).update({
-              lastLogin: firebase.firestore.FieldValue.serverTimestamp(),
-            });
-          }
-        } catch (e) {
-          console.log(e);
+      function switchView(viewName) {
+        Object.values(views).forEach(v => v.classList.remove("active"));
+        Object.values(navLinks).forEach(n => n?.classList.remove("active"));
+        if (views[viewName]) views[viewName].classList.add("active");
+        
+        if (viewName === "game" && isSpeedrunMode) {
+          navLinks.speedrun.classList.add("active");
+        } else if (navLinks[viewName]) {
+          navLinks[viewName].classList.add("active");
         }
       }
-      initAuth();
 
-      document.getElementById("btn-confirm-name").onclick = async () => {
-        const name = document.getElementById("player-name-input").value.trim();
-        if (!name) return alert("Vui lòng nhập tên của bạn!");
-        currentPlayerName = name;
-
-        document.getElementById("login-section").style.display = "none";
-        document.getElementById("device-selection").style.display = "flex";
-
-        try {
-          await db.collection("Users").doc(deviceId).set({
-            playerName: name,
-            deviceId: deviceId,
-            lastLogin: firebase.firestore.FieldValue.serverTimestamp(),
-          });
-        } catch (e) {
-          console.log("Lỗi lưu User", e);
-        }
-      };
-
-      // XỬ LÝ NÚT ĐĂNG XUẤT
-      document.getElementById("nav-logout").onclick = () => {
-        localStorage.removeItem("lq_device_id");
-        location.reload(); // Tải lại trang web để sinh id mới -> bắt buộc nhập tên lại
-      };
-
-      document.getElementById("btn-play-pc").onclick = () => startGame(false);
-      document.getElementById("btn-play-mobile").onclick = () =>
-        startGame(true);
-
-      function startGame(isMobile) {
-        sndSelect.currentTime = 0;
-        sndSelect.play();
-        bgMusic.play().catch((e) => console.log(e));
-        if (isMobile) document.body.classList.add("mobile-mode");
-
-        document.getElementById("start-screen").style.opacity = "0";
-        setTimeout(() => {
-          document.getElementById("start-screen").style.visibility = "hidden";
-          switchView("file");
-          fetchData();
-        }, 600);
-      }
-
-      // ================= ĐIỀU HƯỚNG =================
-      function switchView(viewId) {
-        views.forEach((v) =>
-          document.getElementById(`view-${v}`).classList.remove("active"),
-        );
-        document.getElementById(`view-${viewId}`).classList.add("active");
-
-        document
-          .querySelectorAll(".nav-left a")
-          .forEach((a) => a.classList.remove("active"));
-        if (viewId === "file") navFile.classList.add("active");
-        if (viewId === "game" && !isSpeedrunMode)
-          navPlay.classList.add("active");
-        // Update menu Bảng Xếp Hạng hoặc Đua Top khi đang đua
-        if (viewId === "leaderboard") navLeaderboard.classList.add("active");
-        if (viewId === "game" && isSpeedrunMode)
-          navSpeedrun.classList.add("active");
-      }
-
-      navFile.onclick = () => {
-        if (!isSpeedrunMode) switchView("file");
-      };
-      navPlay.onclick = () => {
-        if (isSpeedrunMode) endSpeedrunMode(false, true);
+      navLinks.file.addEventListener("click", () => {
+        if (isSpeedrunMode) return showModal("Cảnh Báo", "Đang trong chế độ Đua Top! Không thể mở tài liệu.", "red");
+        switchView("file");
+      });
+      navLinks.game.addEventListener("click", () => {
+        if (isSpeedrunMode) return showModal("Cảnh Báo", "Đang trong chế độ Đua Top!", "red");
         switchView("game");
-      };
-
-      // ================= TÌM KIẾM CÂU HỎI (DATABASE) =================
-      function renderFileCards(data) {
-        const container = document.getElementById("file-content");
-        container.innerHTML = "";
-        data.forEach((q, idx) => {
-          let html = `<div class="qa-card"><div class="qa-question">Câu ${idx + 1}: ${q.NoiDung}</div>`;
-          ["A", "B", "C", "D"].forEach((c) => {
-            if (q[`DapAn${c}`]) {
-              let isCorrect = q.DapAnDung === c;
-              html += `<div class="qa-option ${isCorrect ? "correct" : ""}">${c}) ${q[`DapAn${c}`]}</div>`;
-            }
-          });
-          html += `</div>`;
-          container.innerHTML += html;
-        });
-      }
-
-      document
-        .getElementById("search-input")
-        .addEventListener("input", function (e) {
-          const txt = e.target.value.toLowerCase();
-          const filtered = questionPool.filter(
-            (q) =>
-              q.NoiDung.toLowerCase().includes(txt) ||
-              (q.DapAnA && q.DapAnA.toLowerCase().includes(txt)) ||
-              (q.DapAnB && q.DapAnB.toLowerCase().includes(txt)) ||
-              (q.DapAnC && q.DapAnC.toLowerCase().includes(txt)) ||
-              (q.DapAnD && q.DapAnD.toLowerCase().includes(txt)),
-          );
-          renderFileCards(filtered);
-        });
-
-      async function fetchData() {
-        try {
-          const snap = await db.collection("CauHoi").get();
-          questionPool = snap.docs.map((d) => d.data());
-          renderFileCards(questionPool);
-          activeQuestions = [...questionPool];
-          activeQuestions.sort(() => Math.random() - 0.5);
-          btnSubmit.disabled = false;
-          fetchNewQuestion();
-          updateUI();
-        } catch (e) {
-          document.getElementById("file-content").innerHTML =
-            `<div style="color:red; text-align:center; grid-column:1/-1;">Lỗi kết nối Firebase: Hãy thay lại API Key!</div>`;
-        }
-      }
-
-      // ================= BẢNG XẾP HẠNG (LUÔN BẤM ĐƯỢC) =================
-      navLeaderboard.onclick = () => {
+      });
+      navLinks.leaderboard.addEventListener("click", () => {
+        loadLeaderboard();
         switchView("leaderboard");
-        fetchLeaderboard();
-      };
-
-      async function fetchLeaderboard() {
-        const lbSpeed = document.getElementById("lb-speed-body");
-        const lbBoss = document.getElementById("lb-boss-body");
-        lbSpeed.innerHTML = `<tr><td colspan="3">Đang tải...</td></tr>`;
-        lbBoss.innerHTML = `<tr><td colspan="3">Đang tải...</td></tr>`;
-
-        try {
-          const speedSnap = await db
-            .collection("Leaderboard")
-            .where("timeFinish", "<", 999999)
-            .orderBy("timeFinish", "asc")
-            .limit(10)
-            .get();
-          lbSpeed.innerHTML = "";
-          speedSnap.docs.forEach((doc, idx) => {
-            const data = doc.data();
-            const m = String(Math.floor(data.timeFinish / 60)).padStart(2, "0");
-            const s = String(data.timeFinish % 60).padStart(2, "0");
-            lbSpeed.innerHTML += `<tr><td>${idx + 1}</td><td>${data.playerName}</td><td>${m}:${s}</td></tr>`;
-          });
-          if (speedSnap.empty)
-            lbSpeed.innerHTML = `<tr><td colspan="3">Chưa có dữ liệu</td></tr>`;
-
-          const bossSnap = await db
-            .collection("Leaderboard")
-            .orderBy("bossKilled", "desc")
-            .limit(10)
-            .get();
-          lbBoss.innerHTML = "";
-          bossSnap.docs.forEach((doc, idx) => {
-            const data = doc.data();
-            lbBoss.innerHTML += `<tr><td>${idx + 1}</td><td>${data.playerName}</td><td>${data.bossKilled}</td></tr>`;
-          });
-          if (bossSnap.empty)
-            lbBoss.innerHTML = `<tr><td colspan="3">Chưa có dữ liệu</td></tr>`;
-        } catch (err) {
-          console.log(err);
-        }
-      }
-
-      // ================= ĐUA TOP & BẢNG XÁC NHẬN =================
-      navSpeedrun.onclick = () => {
-        // ĐANG CHƠI MÀ LỠ BẤM SANG BẢNG XẾP HẠNG THÌ NÚT NÀY CHO PHÉP QUAY VỀ GAME
+      });
+      navLinks.speedrun.addEventListener("click", () => {
         if (isSpeedrunMode) {
           switchView("game");
           return;
         }
-        confirmModal.style.display = "flex";
-      };
+        document.getElementById("confirm-speedrun-modal").style.display = "flex";
+      });
 
-      // Nút Hủy Bỏ trong Modal Luật Đua Top
-      document.getElementById("btn-confirm-no").onclick = () => {
-        confirmModal.style.display = "none";
-        switchView("file"); // Nhảy về GD đáp án file
-      };
+      document.getElementById("btn-confirm-yes").addEventListener("click", () => {
+        document.getElementById("confirm-speedrun-modal").style.display = "none";
+        startSpeedrun();
+      });
+      document.getElementById("btn-confirm-no").addEventListener("click", () => {
+        document.getElementById("confirm-speedrun-modal").style.display = "none";
+      });
 
-      // Nút Chiến Luôn trong Modal Luật Đua Top
-      document.getElementById("btn-confirm-yes").onclick = () => {
-        confirmModal.style.display = "none";
-        switchView("game");
-
-        isSpeedrunMode = true;
-
-        // CHỈ KHÓA NÚT CHƠI GAME VÀ FILE ĐÁP ÁN (Bảng xếp hạng KHÔNG bị khóa)
-        navPlay.style.pointerEvents = "none";
-        navPlay.style.opacity = "0.5";
-        navFile.style.pointerEvents = "none";
-        navFile.style.opacity = "0.5";
-        speedrunTimerEl.style.display = "block";
-
-        playerHealth = 100;
-        bossHealth = 100;
-        xp = 0;
-        level = 1;
-        waveProgress = 0;
-        combo = 0;
-        isBossRound = false;
-        bossImg.src = "quai.png";
-        playerImg.src = "boa.png";
-        srBossesKilled = 0;
-        srCorrectQuestions.clear();
-
-        activeQuestions = [...questionPool];
-        activeQuestions.sort(() => Math.random() - 0.5);
-
-        srStartTime = Date.now();
-        clearInterval(srInterval);
-        srInterval = setInterval(() => {
-          const diff = Math.floor((Date.now() - srStartTime) / 1000);
-          const m = String(Math.floor(diff / 60)).padStart(2, "0");
-          const s = String(diff % 60).padStart(2, "0");
-          speedrunTimerEl.innerText = `⏱ ${m}:${s}`;
-        }, 1000);
-
-        updateUI();
-        fetchNewQuestion();
-      };
-
-      function endSpeedrunMode(isWin, forceQuit = false) {
-        clearInterval(srInterval);
-        isSpeedrunMode = false;
-
-        // MỞ KHÓA NÚT CHƠI GAME VÀ FILE ĐÁP ÁN KHI KẾT THÚC
-        navPlay.style.pointerEvents = "auto";
-        navPlay.style.opacity = "1";
-        navFile.style.pointerEvents = "auto";
-        navFile.style.opacity = "1";
-        speedrunTimerEl.style.display = "none";
-
-        if (forceQuit) return;
-
-        const diff = Math.floor((Date.now() - srStartTime) / 1000);
-        const finalTime = isWin ? diff : 999999;
-
-        db.collection("Leaderboard").add({
-          playerName: currentPlayerName,
-          timeFinish: finalTime,
-          bossKilled: srBossesKilled,
-          timestamp: firebase.firestore.FieldValue.serverTimestamp(),
-        });
-
-        if (isWin) {
-          showModal(
-            "🏆 CHÚC MỪNG!",
-            `Vượt toàn bộ câu hỏi trong ${diff} giây và hạ ${srBossesKilled} Boss!`,
-            "#3b82f6",
-            () => {
-              switchView("leaderboard");
-              fetchLeaderboard();
-            },
-          );
-        } else {
-          showModal(
-            "💀 TỬ TRẬN!",
-            `Thành tích diệt ${srBossesKilled} Boss đã được lưu!`,
-            "#ef4444",
-            () => {
-              switchView("leaderboard");
-              fetchLeaderboard();
-            },
-          );
+      // MÀN HÌNH BẮT ĐẦU & NHẬP TÊN
+      document.getElementById("btn-confirm-name").addEventListener("click", () => {
+        const inp = document.getElementById("player-name-input").value.trim();
+        if (inp.length < 2) {
+          alert("Vui lòng nhập tên (ít nhất 2 ký tự)!");
+          return;
         }
+        playerName = inp;
+        localStorage.setItem("learnQuest_playerName", playerName);
+        document.getElementById("login-section").style.display = "none";
+        document.getElementById("device-selection").style.display = "flex";
+      });
+
+      document.getElementById("btn-play-pc").addEventListener("click", () => {
+        document.body.classList.remove("mobile-mode");
+        startGameInit();
+      });
+      document.getElementById("btn-play-mobile").addEventListener("click", () => {
+        document.body.classList.add("mobile-mode");
+        startGameInit();
+      });
+
+      function startGameInit() {
+        document.getElementById("start-screen").style.opacity = "0";
+        setTimeout(() => {
+          document.getElementById("start-screen").style.visibility = "hidden";
+          playBackgroundMusic(); 
+          fetchQuestions();
+        }, 600);
       }
 
-      // ================= LOGIC GAME CƠ BẢN =================
-      function updateUI() {
-        document.getElementById("xp-display").innerText = `${xp} XP`;
-        document.getElementById("level-display").innerText = `Level ${level}`;
-        const maxBHP = isBossRound ? 200 : 100;
-        playerHpBar.style.width = `${Math.max(0, playerHealth)}%`;
-        bossHpBar.style.width = `${Math.max(0, (bossHealth / maxBHP) * 100)}%`;
-        document.getElementById("player-hp-text").innerText = playerHealth;
-        document.getElementById("boss-hp-text").innerText = bossHealth;
-        if (isBossRound) {
-          progressText.innerText = "🔥 ĐÁNH BOSS 🔥";
-          progressBarFill.style.width = "100%";
-          progressBarFill.style.backgroundColor = "#ef4444";
-        } else {
-          progressText.innerText = `Ải: ${waveProgress}/${MAX_WAVE}`;
-          progressBarFill.style.width = `${(waveProgress / MAX_WAVE) * 100}%`;
-          progressBarFill.style.backgroundColor = "#3b82f6";
-        }
-      }
+      document.getElementById("nav-logout").addEventListener("click", () => {
+        if(confirm("Bạn có chắc muốn đăng xuất?")) location.reload();
+        // XÓA TÊN KHỎI BỘ NHỚ
+          localStorage.removeItem("learnQuest_playerName"); 
+          location.reload();
+      });
 
-      function fetchNewQuestion() {
-        if (activeQuestions.length === 0 && !isSpeedrunMode) {
-          activeQuestions = [...questionPool];
-          activeQuestions.sort(() => Math.random() - 0.5);
-        }
-        currentQuestion = activeQuestions.pop();
-        selectedChoice = null;
-        questionLabel.innerText = currentQuestion.NoiDung;
-        document.getElementById("boss-badge").style.display = isBossRound
-          ? "inline"
-          : "none";
+      // UI ELEMENTS
+      const qLabel = document.getElementById("question-label");
+      const optContainer = document.getElementById("options-container");
+      const btnSubmit = document.getElementById("btn-submit");
+      const pHealthFill = document.getElementById("player-hp");
+      const bHealthFill = document.getElementById("boss-hp");
+      const pHealthText = document.getElementById("player-hp-text");
+      const bHealthText = document.getElementById("boss-hp-text");
+      const pImage = document.getElementById("player-image");
+      const bImage = document.getElementById("boss-image");
+      const xpDisplay = document.getElementById("xp-display");
+      const lvlDisplay = document.getElementById("level-display");
+      const logContent = document.getElementById("log-content");
+      const fillBar = document.getElementById("progress-bar-fill");
+      const fillText = document.getElementById("progress-text");
+      const xpPopup = document.getElementById("xp-popup");
+      const bossBadge = document.getElementById("boss-badge");
+      const gameModal = document.getElementById("game-modal");
+      const modalTitle = document.getElementById("modal-title");
+      const modalDesc = document.getElementById("modal-desc");
+      // =========================================================================
+      // FETCH DATA TỪ FIREBASE VÀ RENDER GIAO DIỆN FILE
+      // =========================================================================
+     function fetchQuestions() {
+       db.collection("CauHoi")
+          .get()
+          .then((querySnapshot) => {
+            allQuestions = [];
+            querySnapshot.forEach((doc) => {
+              const data = doc.data();
+              if (data.NoiDung) {
+                let options = [];
+                if (data.DapAnA) options.push(data.DapAnA);
+                if (data.DapAnB) options.push(data.DapAnB);
+                if (data.DapAnC) options.push(data.DapAnC);
+                if (data.DapAnD) options.push(data.DapAnD);
 
-        optionsContainer.innerHTML = "";
-        ["A", "B", "C", "D"].forEach((c) => {
-          if (currentQuestion[`DapAn${c}`]) {
-            const btn = document.createElement("button");
-            btn.className = "option-btn";
-            btn.innerText = `${c}) ${currentQuestion[`DapAn${c}`]}`;
-            btn.onclick = () => {
-              // BẬT TIẾNG CUTE.MP3 KHI BẤM CHỌN ĐÁP ÁN
-              sndSelect.currentTime = 0;
-              sndSelect.play();
+                // Fix lỗi đáp án: Xóa khoảng trắng thừa và map đúng key từ Firebase
+                let correctAnswerKey = data.DapAnDung ? String(data.DapAnDung).trim() : "";
+                let correctAnswer = correctAnswerKey; 
 
-              document
-                .querySelectorAll(".option-btn")
-                .forEach((b) => b.classList.remove("selected"));
-              btn.classList.add("selected");
-              selectedChoice = c;
-            };
-            optionsContainer.appendChild(btn);
-          }
-        });
-      }
+                // Bao quát cả 2 trường hợp bạn lưu là "A" hoặc "DapAnA" trên database
+                if (correctAnswerKey === "A" || correctAnswerKey === "DapAnA") correctAnswer = data.DapAnA;
+                if (correctAnswerKey === "B" || correctAnswerKey === "DapAnB") correctAnswer = data.DapAnB;
+                if (correctAnswerKey === "C" || correctAnswerKey === "DapAnC") correctAnswer = data.DapAnC;
+                if (correctAnswerKey === "D" || correctAnswerKey === "DapAnD") correctAnswer = data.DapAnD;
 
-      btnSubmit.onclick = () => {
-        if (!selectedChoice) return;
-
-        if (selectedChoice === currentQuestion.DapAnDung) {
-          // ==================== PLAYER ĐÁNH BOSS ====================
-          let isCrit = Math.random() < 0.2;
-
-          playerImg.src = "boadanh.png";
-          playerImg.classList.add("player-attack");
-          setTimeout(() => {
-            playerImg.classList.remove("player-attack");
-            playerImg.src = "boa.png";
-          }, 400);
-
-          bossImg.classList.add("take-damage");
-          setTimeout(() => bossImg.classList.remove("take-damage"), 400);
-
-          xpPopup.innerText = isCrit ? "🔥 +10 XP (CRIT)" : "🪙 +10 XP";
-          xpPopup.style.color = isCrit ? "#f97316" : "#eab308";
-          xpPopup.classList.remove("show-xp");
-          void xpPopup.offsetWidth;
-          xpPopup.classList.add("show-xp");
-
-          xp += 10;
-          waveProgress++;
-          logContent.innerHTML = `<b style='color:#22c55e'>⚔️ CHÍNH XÁC! Tấn công thành công!</b>`;
-
-          if (isSpeedrunMode) {
-            srCorrectQuestions.add(currentQuestion.NoiDung);
-            if (srCorrectQuestions.size >= questionPool.length) {
-              setTimeout(() => endSpeedrunMode(true), 1000);
-            }
-          }
-
-          let dmg = isBossRound ? (isCrit ? 60 : 40) : isCrit ? 80 : 50;
-          let atkSound = isBossRound ? sndRongDanh : sndSlash;
-
-          // Phát tiếng đánh
-          atkSound.currentTime = 0;
-          atkSound.play();
-
-          // TẮT ÂM THANH KIEMCHEM.MP3 CHUẨN XÁC SAU 1 GIÂY
-          if (!isBossRound) {
-            setTimeout(() => {
-              sndSlash.pause();
-              sndSlash.currentTime = 0;
-            }, 1000);
-          }
-
-          bossHealth -= dmg;
-
-          if (bossHealth <= 0) {
-            if (isBossRound) {
-              if (isSpeedrunMode) srBossesKilled++;
-              isBossRound = false;
-              waveProgress = 0;
-              bossImg.src = "quai.png";
-            } else {
-              if (waveProgress >= MAX_WAVE) {
-                isBossRound = true;
-                waveProgress = 0;
-                bossImg.src = "ronglv2.png";
+                allQuestions.push({
+                  id: doc.id,
+                  question: data.NoiDung,
+                  options: options,
+                  answer: correctAnswer,
+                });
               }
+            });
+            
+            if (allQuestions.length > 0) {
+              renderFile(allQuestions);
+              if (!isSpeedrunMode) fetchNewQuestion();
+            } else {
+              document.getElementById("file-content").innerHTML = "Không tìm thấy câu hỏi nào trong cơ sở dữ liệu.";
+              document.getElementById("question-label").innerText = "Chưa có dữ liệu câu hỏi.";
             }
-            bossHealth = isBossRound ? 200 : 100;
-          }
-        } else {
-          // ==================== BOSS ĐÁNH PLAYER ====================
-          bossImg.src = isBossRound ? "rongdanh.png" : "quaidanh.png";
-          bossImg.classList.add("boss-attack");
-          setTimeout(() => {
-            bossImg.classList.remove("boss-attack");
-            bossImg.src = isBossRound ? "ronglv2.png" : "quai.png";
-          }, 400);
+          })
+          .catch((error) => {
+            console.error("Lỗi lấy dữ liệu:", error);
+            showModal("Lỗi", "Không thể kết nối đến máy chủ: " + error.message, "red");
+          });
+      }
 
-          document.body.classList.add("shake");
-          setTimeout(() => document.body.classList.remove("shake"), 300);
-
-          playerImg.classList.add("take-damage");
-          setTimeout(() => playerImg.classList.remove("take-damage"), 400);
-
-          sndHit.currentTime = 0;
-          sndHit.play();
-
-          xp = Math.max(0, xp - 5);
-          let dmg = isBossRound ? 35 : 20;
-          playerHealth -= dmg;
-          logContent.innerHTML = `<b style='color:#ef4444'>🛡️ SAI RỒI! Bị quái vật phản công (-${dmg}HP).</b>`;
-
-          if (!isSpeedrunMode) {
-            const choiceTextMap = {
-              A: currentQuestion.DapAnA,
-              B: currentQuestion.DapAnB,
-              C: currentQuestion.DapAnC,
-              D: currentQuestion.DapAnD,
-            };
-            wrongAnswersList.push({
-              question: currentQuestion.NoiDung,
-              userChoice: `${selectedChoice}) ${choiceTextMap[selectedChoice]}`,
-              correctChoice: `${currentQuestion.DapAnDung}) ${choiceTextMap[currentQuestion.DapAnDung]}`,
+      function renderFile(data) {
+        const fileContent = document.getElementById("file-content");
+        fileContent.innerHTML = "";
+        data.forEach((q, index) => {
+          let optionsHtml = "";
+          if (Array.isArray(q.options)) {
+            q.options.forEach((opt) => {
+              const isCorrect = opt.trim() === q.answer.trim();
+              // DÙNG ESCAPEHTML CHO ĐÁP ÁN
+              optionsHtml += `<div class="qa-option ${isCorrect ? "correct" : ""}">${escapeHTML(opt)}</div>`;
             });
           }
+          const html = `
+            <div class="qa-card">
+              <div class="qa-question">Câu ${index + 1}: ${escapeHTML(q.question)}</div>
+              ${optionsHtml}
+            </div>
+          `;
+          fileContent.innerHTML += html;
+        });
+      }
+
+      // TÌM KIẾM CÂU HỎI TRONG TAB FILE
+      document.getElementById("search-input").addEventListener("input", (e) => {
+        const kw = e.target.value.toLowerCase();
+        const filtered = allQuestions.filter(q =>
+          q.question.toLowerCase().includes(kw) ||
+          q.options.some(o => o.toLowerCase().includes(kw))
+        );
+        renderFile(filtered);
+      });
+
+      // =========================================================================
+      // LEADERBOARD (BẢNG XẾP HẠNG)
+      // =========================================================================
+      function loadLeaderboard() {
+       const lbSpeed = document.getElementById("lb-speed-body");
+        const lbBoss = document.getElementById("lb-boss-body");
+        lbSpeed.innerHTML = `<tr><td colspan="3">Đang tải...</td></tr>`;
+        lbBoss.innerHTML = `<tr><td colspan="3">Đang tải...</td></tr>`;
+
+        // Lấy BXH Đua Top
+        db.collection("Leaderboard").where("timeFinish", "<", 999999).orderBy("timeFinish", "asc").limit(10).get().then(snap => {
+          let html = "";
+          snap.forEach((doc, idx) => {
+            let data = doc.data();
+            let medals = ["🥇", "🥈", "🥉"];
+            let rnk = idx < 3 ? medals[idx] : `#${idx + 1}`;
+            html += `<tr><td>${rnk}</td><td><b>${data.playerName}</b></td><td style="color:#ef4444; font-weight:bold">${formatTime(data.timeFinish)}</td></tr>`;
+          });
+          lbSpeed.innerHTML = html || "<tr><td colspan='3'>Chưa có dữ liệu</td></tr>";
+        }).catch(e => console.error(e));
+
+        // Lấy BXH Diệt Boss
+        db.collection("Leaderboard").where("bossesKilled", ">", 0).orderBy("bossesKilled", "desc").limit(10).get().then(snap => {
+          let html = "";
+          snap.forEach((doc, idx) => {
+            let data = doc.data();
+            let medals = ["🥇", "🥈", "🥉"];
+            let rnk = idx < 3 ? medals[idx] : `#${idx + 1}`;
+            html += `<tr><td>${rnk}</td><td><b>${data.playerName}</b></td><td style="color:#10b981; font-weight:bold">${data.bossesKilled} 🐉</td></tr>`;
+          });
+          lbBoss.innerHTML = html || "<tr><td colspan='3'>Chưa có dữ liệu</td></tr>";
+        }).catch(e => console.error(e));
+      }
+
+      function updateLeaderboard(collection, data) {
+        db.collection(collection).add(data).catch(e => console.error("Lỗi cập nhật bảng xếp hạng:", e));
+      }
+
+      // =========================================================================
+      // SPEEDRUN LOGIC (ĐUA TOP)
+      // =========================================================================
+      function formatTime(seconds) {
+        let m = Math.floor(seconds / 60).toString().padStart(2, "0");
+        let s = (seconds % 60).toString().padStart(2, "0");
+        return `${m}:${s}`;
+      }
+
+      function startSpeedrun() {
+        isSpeedrunMode = true;
+        srBossKills = 0;
+        srCurrentQIndex = 0;
+        playerHealth = 100;
+        bossHealth = 100;
+        updateHealthUI();
+        mistakesLog = [];
+        
+        allQuestions.sort(() => Math.random() - 0.5); // Trộn câu hỏi ngẫu nhiên
+
+        document.getElementById("speedrun-timer").style.display = "block";
+        srStartTime = Math.floor(Date.now() / 1000);
+        
+        srTimerInterval = setInterval(() => {
+          let now = Math.floor(Date.now() / 1000);
+          document.getElementById("speedrun-timer").innerText = `⏱ ${formatTime(now - srStartTime)}`;
+        }, 1000);
+
+        logAction("BẮT ĐẦU ĐUA TOP!", "green");
+        switchView("game");
+        fetchNewQuestion();
+      }
+
+      function endSpeedrun(isWin) {
+       clearInterval(srTimerInterval);
+        isSpeedrunMode = false;
+        document.getElementById("speedrun-timer").style.display = "none";
+        
+        let totalTime = Math.floor(Date.now() / 1000) - srStartTime;
+        let finalTime = isWin ? totalTime : 999999;
+
+        // Lưu vào Collection Leaderboard như bản gốc
+        db.collection("Leaderboard").add({
+            playerName: playerName,
+            timeFinish: finalTime,
+            bossesKilled: srBossKills,
+            timestamp: firebase.firestore.FieldValue.serverTimestamp()
+        });
+        
+        if (isWin) {
+          showModal("🏆 CHÚC MỪNG PHÁ ĐẢO", `Bạn vượt qua toàn bộ câu hỏi trong ${formatTime(totalTime)}!`, "#10b981", () => switchView("leaderboard"));
+        } else {
+          gameOver();
+        }
+      }
+
+      // =========================================================================
+      // GAMEPLAY CHÍNH
+      // =========================================================================
+      function fetchNewQuestion() {
+        if (!allQuestions.length) return;
+        
+        btnSubmit.disabled = true;
+        selectedChoice = null; // Trả biến về mặc định
+
+        if (isSpeedrunMode) {
+          if (srCurrentQIndex >= allQuestions.length) {
+            endSpeedrun(true);
+            return;
+          }
+          currentQuestion = allQuestions[srCurrentQIndex];
+          srCurrentQIndex++;
+        } else {
+          const rIndex = Math.floor(Math.random() * allQuestions.length);
+          currentQuestion = allQuestions[rIndex];
         }
 
-        updateUI();
+        // Logic đếm Wave để xuất hiện Boss
+        isBossRound = waveProgress === 9;
+        bossBadge.style.display = isBossRound ? "inline" : "none";
+        document.querySelector(".quiz-title").innerText = isBossRound ? "BOSS FIGHT!" : `Thử thách ${waveProgress + 1}/10`;
+        document.getElementById("question-label").innerText = currentQuestion.question; 
 
-        if (playerHealth <= 0) {
-          if (isSpeedrunMode) {
-            endSpeedrunMode(false);
-          } else {
-            sndHit.play();
-            if (wrongAnswersList.length > 0) {
-              const lastWrong = wrongAnswersList[wrongAnswersList.length - 1];
-              document.getElementById("review-question").innerText =
-                lastWrong.question;
-              document.getElementById("review-user-ans").innerText =
-                lastWrong.userChoice;
-              document.getElementById("review-correct-ans").innerText =
-                lastWrong.correctChoice;
+        // ============== TRIỆU HỒI RỒNG LV2 ==============
+        if (isBossRound) {
+            bImage.src = "ronglv2.png"; // Boss xuất hiện
+        } else {
+            bImage.src = "quai.png"; // Quái thường
+        }
+
+        // Trộn đáp án
+        let options = [...currentQuestion.options];
+        options.sort(() => Math.random() - 0.5);
+
+        optContainer.innerHTML = "";
+        options.forEach((opt) => {
+          const btn = document.createElement("button");
+          btn.className = "option-btn";
+          btn.innerText = opt;
+          btn.onclick = () => selectOption(btn, opt);
+          optContainer.appendChild(btn);
+        });
+
+        // Cập nhật thanh tiến trình
+        fillBar.style.width = `${(waveProgress / 10) * 100}%`;
+        fillText.innerText = `${waveProgress}/10`;
+      }
+
+      function selectOption(btnElement, optText) {
+        sndCute.currentTime = 0;
+        sndCute.play().catch(e => console.log(e));
+        document.querySelectorAll(".option-btn").forEach((b) => b.classList.remove("selected"));
+        btnElement.classList.add("selected");
+        selectedAnswer = optText;
+        btnSubmit.disabled = false;
+      }
+
+     btnSubmit.addEventListener("click", () => {
+        if (!selectedAnswer) return;
+        btnSubmit.disabled = true;
+        
+        const isCorrect = selectedAnswer.trim() === currentQuestion.answer.trim();
+        const selectedBtn = document.querySelector(".option-btn.selected");
+
+        if (isCorrect) {
+          selectedBtn.classList.add("correct-ans");
+          
+          // ================= ĐỔI ẢNH NHÂN VẬT ĐÁNH =================
+          pImage.src = "boadanh.png"; // Hiện ảnh lúc chém
+          triggerAnimation(pImage, "player-attack");
+          setTimeout(() => {
+            pImage.src = "boa.png"; // Trả về ảnh đứng yên sau 0.4s
+          }, 400);
+          
+          // ================= XỬ LÝ ÂM THANH GỌN GÀNG =================
+          let atkSound = isBossRound ? sndRongDanh : sndSlash;
+          sndHit.pause(); sndHit.currentTime = 0; // Tắt tiếng quái đánh (nếu có)
+          atkSound.currentTime = 0;
+          atkSound.play().catch(e=>console.log(e));
+
+          if (!isBossRound) {
+            setTimeout(() => { 
+              sndSlash.pause(); 
+              sndSlash.currentTime = 0; 
+            }, 1000); // Ngắt đuôi tiếng chém sau 1 giây
+          }
+          
+          // Gọi hàm trừ máu và hiệu ứng Boss trúng đòn
+          setTimeout(() => {
+            triggerAnimation(bImage, "take-damage");
+            bossTakeDamage(); 
+          }, 200);
+          
+        } else {
+          selectedBtn.classList.add("wrong-ans");
+          
+          // Đánh dấu đáp án đúng thực sự
+          document.querySelectorAll(".option-btn").forEach(b => {
+             if(b.innerText.trim() === currentQuestion.answer.trim()) b.classList.add("correct-ans");
+          });
+
+          mistakesLog.push({
+            q: currentQuestion.question,
+            yourAns: selectedAnswer,
+            correctAns: currentQuestion.answer
+          });
+
+          // ================= ĐỔI ẢNH BOSS ĐÁNH =================
+          bImage.src = isBossRound ? "rongdanh.png" : "quaidanh.png"; // Hiện ảnh quái/boss lao tới
+          triggerAnimation(bImage, "boss-attack");
+          setTimeout(() => {
+            bImage.src = isBossRound ? "boss.png" : "quai.png"; // Trả về ảnh đứng yên
+          }, 400);
+          
+          // ================= XỬ LÝ ÂM THANH BỊ ĐÁNH =================
+          sndSlash.pause(); sndSlash.currentTime = 0;
+          sndRongDanh.pause(); sndRongDanh.currentTime = 0;
+          
+          sndHit.currentTime = 0;
+          sndHit.play().catch(e=>console.log(e));
+          
+          // Gọi hàm trừ máu và hiệu ứng Player trúng đòn
+          setTimeout(() => {
+            triggerAnimation(pImage, "take-damage");
+            document.body.classList.add("shake");
+            setTimeout(() => document.body.classList.remove("shake"), 300);
+            playerTakeDamage(); 
+          }, 200);
+        }
+      });
+
+      function bossTakeDamage() {
+        let dmg = isBossRound ? 35 : 100; 
+        bossHealth -= dmg;
+        combo++;
+        
+        if (bossHealth <= 0) {
+          bossHealth = 0;
+          updateHealthUI();
+          logAction(`Bạn đã tiêu diệt Quái! (${combo} Combo)`, "blue");
+          gainXP();
+          
+          if(isSpeedrunMode) srBossKills++;
+
+          // [TỐI ƯU SPEEDRUN]: Giảm từ 800ms xuống còn 150ms nếu đang Đua Top
+          let delay = isSpeedrunMode ? 150 : 800; 
+          
+          setTimeout(() => {
+            waveProgress++;
+            if (waveProgress >= 10) {
+               waveProgress = 0;
+               levelUp();
+            } else {
+               bossHealth = 100;
+               updateHealthUI();
+               fetchNewQuestion();
             }
-            switchView("review");
+          }, delay);
+        } else {
+          updateHealthUI();
+          // [TỐI ƯU SPEEDRUN]: Giảm từ 800ms xuống còn 150ms
+          let delay = isSpeedrunMode ? 150 : 800;
+          setTimeout(fetchNewQuestion, delay);
+        }
+      }
+
+      function playerTakeDamage() {
+        combo = 0;
+        let dmg = isBossRound ? 40 : 25;
+        playerHealth -= dmg;
+        logAction(`Bạn trả lời sai và bị mất ${dmg} HP!`, "red");
+        
+        if (playerHealth <= 0) {
+          playerHealth = 0;
+          updateHealthUI();
+          if (isSpeedrunMode) {
+             endSpeedrun(false);
+          } else {
+             setTimeout(gameOver, 800);
           }
         } else {
-          setTimeout(fetchNewQuestion, 800);
+          updateHealthUI();
+          setTimeout(fetchNewQuestion, 1000);
         }
-      };
+      }
+
+      function updateHealthUI() {
+        pHealthFill.style.width = playerHealth + "%";
+        pHealthText.innerText = playerHealth;
+        bHealthFill.style.width = bossHealth + "%";
+        bHealthText.innerText = bossHealth;
+      }
+
+      function logAction(msg, color) {
+        logContent.innerHTML = `<span style="color:${color}; font-weight:bold;">${msg}</span>`;
+      }
+
+      function triggerAnimation(el, animClass) {
+        el.classList.remove(animClass);
+        void el.offsetWidth; // trigger reflow
+        el.classList.add(animClass);
+      }
+
+      function gainXP() {
+        let xpgained = isBossRound ? 50 : 10;
+        xpgained += combo * 2;
+        xp += xpgained;
+        
+        xpDisplay.innerText = `${xp} XP`;
+        xpPopup.innerText = `+${xpgained} XP`;
+        xpPopup.style.color = "#10b981";
+        
+        triggerAnimation(xpPopup, "show-xp");
+      }
+
+      function levelUp() {
+     level++;
+        lvlDisplay.innerText = `Level ${level}`;
+        
+        // ============== HỒI ĐẦY 100 HP ==============
+        playerHealth = 100; 
+        bossHealth = 100;
+        updateHealthUI();
+        sndWin.play().catch(e=>console.log(e));
+        
+        // [TỐI ƯU SPEEDRUN]: Bỏ qua Popup thông báo, load thẳng câu hỏi tiếp theo
+        if (isSpeedrunMode) {
+          setTimeout(fetchNewQuestion, 150);
+        } else {
+          showModal("Lên Cấp!", `Chúc mừng bạn đạt Level ${level}. Máu của bạn đã được hồi đầy 100 HP!`, "#3b82f6", () => {
+            fetchNewQuestion();
+          });
+        }
+      }
+
+      // =========================================================================
+      // XỬ LÝ GAME OVER VÀ REVIEW
+      // =========================================================================
+      function gameOver() {
+        const reviewContainer = document.getElementById("review-list-container");
+        if (mistakesLog.length > 0) {
+          let html = "";
+          mistakesLog.forEach((item, idx) => {
+            html += `
+              <div class="review-card" style="max-width: 100%; text-align: left; padding: 15px;">
+                <div class="review-q-text" style="font-size: 1.1rem; margin-bottom: 10px;">${idx + 1}. ${escapeHTML(item.q)}</div>
+                <div class="review-box review-wrong">❌ Bạn chọn: ${escapeHTML(item.yourAns)}</div>
+                <div class="review-box review-correct" style="margin-top: 10px;">✅ Đáp án đúng: ${escapeHTML(item.correctAns)}</div>
+              </div>
+            `;
+          });
+          reviewContainer.innerHTML = html;
+        } else {
+          reviewContainer.innerHTML = `<div class="review-card" style="max-width: 100%;"><div class="review-q-text">Tuyệt vời, bạn không sai câu nào nhưng vẫn bị hạ gục (Do luật Đua Top)!</div></div>`;
+        }
+        switchView("review");
+      }
 
       function showModal(title, desc, color, callback) {
         modalTitle.innerText = title;
@@ -1570,6 +1595,7 @@
         modalCallback = callback;
         gameModal.style.display = "flex";
       }
+
       function closeModal() {
         gameModal.style.display = "none";
         if (modalCallback) {
@@ -1578,23 +1604,36 @@
         }
       }
 
-      document
-        .getElementById("btn-play-again")
-        .addEventListener("click", () => {
-          playerHealth = 100;
-          bossHealth = 100;
-          xp = 0;
-          level = 1;
-          waveProgress = 0;
-          combo = 0;
-          isBossRound = false;
-          bossImg.src = "quai.png";
-          playerImg.src = "boa.png";
-          wrongAnswersList = [];
-          updateUI();
-          fetchNewQuestion();
-          switchView("game");
-        });
+      // NÚT CHƠI LẠI TRONG MÀN HÌNH REVIEW
+      document.getElementById("btn-play-again").addEventListener("click", () => {
+        playerHealth = 100;
+        bossHealth = 100;
+        xp = 0;
+        level = 1;
+        waveProgress = 0;
+        combo = 0;
+        isBossRound = false;
+        mistakesLog = [];
+        
+        bImage.src = "quai.png";
+        updateHealthUI();
+        xpDisplay.innerText = "0 XP";
+        lvlDisplay.innerText = "Level 1";
+        logAction("Sẵn sàng chiến đấu...", "#333");
+        
+        switchView("game");
+        fetchNewQuestion();
+      });
+      // TỰ ĐỘNG ĐĂNG NHẬP: Kiểm tra localStorage khi tải trang
+      window.addEventListener("DOMContentLoaded", () => {
+        const savedName = localStorage.getItem("learnQuest_playerName");
+        if (savedName) {
+          playerName = savedName;
+          // Nếu đã có tên, ẩn phần nhập tên và hiện phần chọn thiết bị ngay
+          document.getElementById("login-section").style.display = "none";
+          document.getElementById("device-selection").style.display = "flex";
+        }
+      });
     </script>
   </body>
 </html>
